@@ -1,0 +1,78 @@
+[project]
+name = "autosleap"
+version = "1.0.0.dev0"
+description = "Run SLEAP models over many videos"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.13.*"
+dependencies = [
+    "sleap==1.6.6",
+    "sleap-io==0.9.6",
+    "sleap-nn==0.3.5",
+]
+
+# Without an extra, PyTorch comes from PyPI: the Apple GPU build on a Mac, CPU only on Windows.
+[project.optional-dependencies]
+cpu = ["torch", "torchvision"]
+cuda118 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+cuda128 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+cuda130 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cuda118" }, { extra = "cuda128" }, { extra = "cuda130" }],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu118", extra = "cuda118" },
+    { index = "pytorch-cu128", extra = "cuda128" },
+    { index = "pytorch-cu130", extra = "cuda130" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu118", extra = "cuda118" },
+    { index = "pytorch-cu128", extra = "cuda128" },
+    { index = "pytorch-cu130", extra = "cuda130" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu118"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["legacy", "docs", "logs"]
