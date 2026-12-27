@@ -1,6 +1,6 @@
 # active-memory handoff: AutoSLEAP upgrade
 
-**Handoff #1** · 2026-12-27 · Lineage: #1 (2026-12-27): plan versions 1 to 5, Step 0 audit, clickable mock-up made and waiting for approval
+**Handoff #2** · 2026-12-27 · Lineage: #1 (2026-12-27): plan versions 1 to 5, Step 0 audit, clickable mock-up made and waiting for approval; #2 (2026-12-27): mock-up approved with NiceGUI, design saved, old app moved to `legacy/`, uv project files drafted but not committed
 
 ## 0. Instructions for Claude (read first)
 
@@ -51,7 +51,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 8. "this means plan must include conversion of old to new sleap model files"
 9. "also must work on windows and latest macOS" and "Apple Silicon"
 10. Never delete files; give the path and the command instead (standing rule from the project notes, not a quote).
-11. The mock-up must be approved before any front-end code is written (from the approved plan).
+11. The mock-up must be approved before any front-end code is written (from the approved plan). Approved on 27.12.2026.
 12. The repo is public: keep PC names, folder paths, email addresses and secrets out of it (a precaution Claude took and told the user about, not a quote).
 13. Handoffs: "save handoff locally in repo. reply with prompt to your next session including role, full path to the handoff file, comms protocols, and open tasks and questions"
 
@@ -68,13 +68,15 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Decision | Why |
 |---|---|
 | Plan version 4 approved on its card | User's call; replaced by version 5 |
+| Mock-up approved, NiceGUI as the front-end | The user chose "Approve, start the uv project" on 27.12.2026 at 22:03 UTC. The option's text: "I save the design in docs/design/ and start Step 2 on update_dev, with NiceGUI as the planned front-end." |
+| A fresh thread takes over from this file | "thread to take over from the handoff? yes" (27.12.2026, 22:07 UTC) |
 | Mock-up comes before the uv project | "let's start with the mockup as suggested" |
 | Plan and notes live in `docs/PLAN.md` and `docs/PLAN_NOTES.md` | "save plan as .md file in repo" and "save your notes too" |
 | Empty model list; the four old models are not carried over | "start with a clean slate on models" |
 | macOS means Apple Silicon only | "Apple Silicon" |
 | "Ponytail" means https://github.com/DietrichGebert/ponytail, rules followed but not installed | Claude's reading, stated in the approved plan |
 
-**Claude's proposals, not confirmed by the user:** NiceGUI as the front-end, the model library that keeps its own copy of each model, one model load per batch, old files moved to `legacy/`, one job at a time, Python 3.13.
+**Claude's proposals, not confirmed by the user:** the model library that keeps its own copy of each model, one model load per batch, one job at a time, Python 3.13.
 
 ## 7. Changed / rejected
 - CSV list of models → model library with one entry per model, holding both folders of a top-down model
@@ -101,9 +103,9 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | macOS latest | 27.3.1, Apple Silicon only |
 
 **Repo**
-- https://github.com/WeissShahaf/autosleap, branch `update_dev`. Starting commit `6fe5ec0`, the same on `main`. Plan commit `87a5624`.
-- 39 Python files, 13,980 lines. The app uses 4 of them, 1,048 lines: `sleapgui/autosleap.py`, `gui18_possix.py`, `classes.py`, `utils.py`.
-- No automated tests and no `CLAUDE.md`.
+- https://github.com/WeissShahaf/autosleap, branch `update_dev`. Starting commit `6fe5ec0`, the same on `main`. Plan commit `87a5624`. Design commit `a287f1a`. Commit that moved the old app `4331ffc`.
+- The old app is in `legacy/`: 39 Python files, 13,980 lines. It uses 4 of them, 1,048 lines: `sleapgui/autosleap.py`, `gui18_possix.py`, `classes.py`, `utils.py`.
+- No automated tests are committed, and there is no `CLAUDE.md`.
 
 **Commands**
 - 27 commands, about 460 arguments and options. The mock-up has 447 fields, because an input that can be given in two ways gets one field. `predict` has 118 and `trim` has 9 (8 fields).
@@ -128,6 +130,9 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 **Setup traps**
 - `download.pytorch.org` is blocked in the cloud environment (403). The CUDA lock file needs it. Torch from PyPI works for CPU tests.
 - Headless Linux needs `libegl1`, or SLEAP prediction fails on import.
+- PyTorch stopped building for CUDA 12.8 with release 2.12, so the `cuda128` choice will get an older PyTorch. Which versions the three CUDA choices get is unknown until the lock file is made. PyPI's Linux build of torch 2.16.0 is `+cu132`.
+- SLEAP's own `pyproject.toml` offers CUDA 11.8, 12.8 and 13.0, which the draft follows.
+- GitHub blocks reading the repo's Actions settings from the cloud, so it is unknown whether Actions are switched on.
 - Runner label `xcode-27` gives macOS 27 on GitHub. SLEAP's own tests turn the Apple GPU off on hosted Macs.
 - NiceGUI listens on `0.0.0.0` by default outside native mode. Set the host to `127.0.0.1`.
 - Old model settings can state the wrong number of colour channels. Read it from the `.h5` weights.
@@ -140,11 +145,15 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 ## 10. Work state
 | Item | Status | Version / location | Notes |
 |---|---|---|---|
-| Plan | Draft, version 5 | `docs/PLAN.md` | Mock-up step started; whole plan not explicitly approved |
-| Plan notes | Saved | `docs/PLAN_NOTES.md` | The user's quoted notes on version 5 |
-| Step 0, audit | Done | `docs/PLAN.md` | List added to the plan at the user's request |
-| Step 1, mock-up | Made, waiting for approval | https://claude.ai/artifact/MKhrx1XFdb1BXsFkD5zCdz | Private to the user. Not yet in `docs/design/` |
-| Step 2, uv project | Not started | | Needs mock-up approval, and the PyTorch download for GPU versions |
+| Plan | Version 5, in use | `docs/PLAN.md` | Status line updated. The card for the whole plan was declined, and steps are approved one at a time |
+| Plan notes | Saved | `docs/PLAN_NOTES.md` | Written before the mock-up was approved |
+| Step 0, audit | Done | `docs/PLAN.md` | |
+| Step 1, mock-up | Approved 27.12.2026 | `docs/design/`, commit `a287f1a`; https://claude.ai/artifact/MKhrx1XFdb1BXsFkD5zCdz | Saved files match the approved version |
+| Step 2, old app to `legacy/` | Done | commit `4331ffc` | Nothing deleted. The old README stays at the top level with a note, until the new one is written |
+| Step 2, project files | Drafted, not committed | "Drafts for Step 2" below | Nothing was committed because there is no lock file yet, and the tests on GitHub need it |
+| Step 2, `uv.lock` | Not started | | Needs `download.pytorch.org` |
+| Step 2, tests on Windows, Linux and macOS 27 | Not started | | Never run on GitHub |
+| Step 2, new README and Ponytail review | Not started | | |
 | Steps 3 to 6 | Not started | `docs/PLAN.md` | Commands and jobs; models and batch; front-end; documentation |
 
 **Mock-up details**
@@ -188,17 +197,206 @@ cfg.model_config.backbone_config.unet.in_channels = get_keras_first_layer_channe
 OmegaConf.save(cfg, dst / "training_config.yaml")
 ```
 
+**Drafts for Step 2** (not committed)
+
+What was checked: the four tests passed on Linux with Python 3.13 and torch from PyPI, installed with `uv pip`, and `ruff` passed. What was not checked: `uv lock`, `uv sync`, the CPU and CUDA choices, the package build, and the GitHub workflow.
+
+Also needed:
+- `src/autosleap/__init__.py`, holding only `"""Run SLEAP models over many videos."""`
+- `.python-version`, holding `3.13`
+- `.gitignore`, with `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.ruff_cache/` and `dist/`
+- `tests/data/`, copied from https://github.com/talmolab/sleap: `tests/data/videos/small_robot_3_frame.mp4`, the files `best_model.h5` and `training_config.json` from `tests/data/models/minimal_robot.UNet.single_instance/` (kept in a folder of that name), and its `LICENSE` saved as `SLEAP_LICENSE`
+
+On a Mac, a plain `uv sync` should give the Apple GPU build of PyTorch from PyPI, so there is no Mac extra. That is not tested.
+
+`pyproject.toml`
+
+```toml
+[project]
+name = "autosleap"
+version = "1.0.0.dev0"
+description = "Run SLEAP models over many videos"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.13.*"
+dependencies = [
+    "sleap==1.6.6",
+    "sleap-io==0.9.6",
+    "sleap-nn==0.3.5",
+]
+
+# Without an extra, PyTorch comes from PyPI: the Apple GPU build on a Mac, CPU only on Windows.
+[project.optional-dependencies]
+cpu = ["torch", "torchvision"]
+cuda118 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+cuda128 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+cuda130 = ["torch; sys_platform != 'darwin'", "torchvision; sys_platform != 'darwin'"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cuda118" }, { extra = "cuda128" }, { extra = "cuda130" }],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu118", extra = "cuda118" },
+    { index = "pytorch-cu128", extra = "cuda128" },
+    { index = "pytorch-cu130", extra = "cuda130" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu118", extra = "cuda118" },
+    { index = "pytorch-cu128", extra = "cuda128" },
+    { index = "pytorch-cu130", extra = "cuda130" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu118"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["legacy", "docs", "logs"]
+```
+
+`tests/test_install.py`
+
+```python
+"""The installed SLEAP tools start, and SLEAP can predict on a video."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import sleap_io
+
+DATA = Path(__file__).parent / "data"
+
+
+def run_tool(name: str, *args: str) -> str:
+    """Run a command line tool from this environment and return what it printed."""
+    tool = shutil.which(name, path=str(Path(sys.executable).parent))
+    assert tool, f"{name} is not installed"
+    result = subprocess.run(
+        [tool, *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    return result.stdout
+
+
+@pytest.mark.parametrize("tool", ["sleap", "sio", "sleap-nn"])
+def test_tool_starts(tool: str) -> None:
+    run_tool(tool, "--help")
+
+
+def test_old_unet_model_predicts(tmp_path: Path) -> None:
+    output = tmp_path / "robot.slp"
+    run_tool(
+        "sleap",
+        "predict",
+        "--data_path", str(DATA / "small_robot_3_frame.mp4"),
+        "--model_paths", str(DATA / "minimal_robot.UNet.single_instance"),
+        "--output_path", str(output),
+        "--device", "cpu",
+    )  # fmt: skip
+
+    labels = sleap_io.load_slp(output, open_videos=False)
+
+    points = np.array([frame.instances[0].numpy() for frame in labels])
+    expected = [
+        [[320.27, 33.34], [311.88, 136.38]],
+        [[311.66, 55.23], [312.26, 144.03]],
+        [[312.52, 47.60], [304.44, 136.21]],
+    ]
+    np.testing.assert_allclose(points, expected, atol=0.5)
+```
+
+`.github/workflows/tests.yml`
+
+```yaml
+name: Tests
+
+on:
+  push:
+    branches: [update_dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is GitHub's Apple Silicon machine with macOS 27.
+        os: [windows-latest, ubuntu-latest, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install the graphics library SLEAP needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1
+      - run: uv sync --locked --extra cpu
+      - run: uv run --no-sync ruff check
+      - run: uv run --no-sync ruff format --check
+      - run: uv run --no-sync pytest
+```
+
 ## 11. Next steps
-1. **Next action:** get the user's answer on the mock-up card: approve and start the uv project, change something first, or approve but use PySide6.
-2. If approved: save the design in `docs/design/`, update the status line and any changes in `docs/PLAN.md`, and commit to `update_dev`.
-3. Step 2, uv project: `pyproject.toml`, `uv.lock`, `src/autosleap/`, pinned versions, old files moved to `legacy/`, automatic tests on Windows, Linux and macOS 27. Report before Step 3.
-4. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending with a Ponytail review and a report.
+1. **Next action:** recreate the Step 2 draft files from section 10, then make `uv.lock`. That needs `download.pytorch.org`: ask through the environment settings card, or make the lock file on the Windows PC.
+2. Run the tests from the locked environment, write a short README that matches the new project, commit to `update_dev`, and push.
+3. Check the test results on Windows, Linux and macOS 27 on GitHub, and fix what fails.
+4. End Step 2 with a Ponytail review and a report. Wait for the user before Step 3.
+5. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
-- Is the mock-up approved, and what should change?
-- NiceGUI or PySide6? Claude recommends NiceGUI. The user asked about alternatives and has not chosen.
-- Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location?
-- For the GPU lock file: allow `download.pytorch.org` in the cloud network settings, or create the file on the Windows PC?
+- Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location? Needed by Step 4.
+- For the GPU lock file: allow `download.pytorch.org` in the cloud network settings, or create the file on the Windows PC? Not asked on a card yet.
+- Are GitHub Actions switched on for the repo?
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
