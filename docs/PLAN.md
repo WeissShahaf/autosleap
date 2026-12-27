@@ -1,6 +1,6 @@
 # AutoSLEAP upgrade plan, version 5
 
-> **Status: Step 1 (mock-up) started on 27.12.2026. No app code until the mock-up is approved.** Open question and test notes: [PLAN_NOTES.md](PLAN_NOTES.md)
+> **Status: the mock-up (Step 1) was approved on 27.12.2026, with NiceGUI as the front-end. Step 2 (uv project) is in progress.** The approved design is in [design/](design/README.md). Test notes from before the approval: [PLAN_NOTES.md](PLAN_NOTES.md)
 
 **Approving this accepts the keep, improve and drop list, which ends Step 0. I then make the mock-up (Step 1) and stop for your approval before writing any app code.**
 
