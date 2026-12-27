@@ -116,7 +116,17 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - One 20-frame prediction through the command line: 6.6 seconds, of which 0.6 was prediction.
 - `sleap_nn.load_models(paths, …)` returns an object that can be reused. Reuse gave identical results in 6 runs: top-down, bottom-up and old UNet, each with and without tracking, 2 videos, 20 frames.
 - Converter: 7 of 7 SLEAP sample models converted; 6 compared on 20 frames, largest difference 0 pixels; `centered_instance_with_scaling` converted but not compared.
-- uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on Windows, a Mac or a GPU.
+- uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on a Mac.
+- Windows PC with an NVIDIA RTX 4500 Ada (driver 621.47), 27.12.2026: installed with `cuda130`, `torch.cuda.is_available()` is True, 4 of 4 tests passed, ruff clean.
+- GPU prediction there with `sleap predict --device cuda`, old UNet sample model on `small_robot.mp4`: 166 of 166 frames in 9.2 seconds. Points on the 3 frames that the test checks are within 0.01 pixels of its recorded values.
+
+| Install choice in `uv.lock` | torch | torchvision | Installed and run |
+|---|---|---|---|
+| `cpu` (Windows, Linux) | 2.16.0+cpu | 0.29.2+cpu | No |
+| `cuda118` | 2.7.1+cu118 | 0.22.1+cu118 | No |
+| `cuda128` | 2.11.0+cu128 | 0.26.0+cu128 | No |
+| `cuda130` | 2.14.1+cu130 | 0.29.1+cu130 | Yes, on Windows |
+| No extra (Apple Silicon) | 2.16.0 | 0.29.2 | No |
 
 | Full run, 1100 frames | Detections | Frames per second |
 |---|---|---|
@@ -130,7 +140,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 **Setup traps**
 - `download.pytorch.org` is blocked in the cloud environment (403). The CUDA lock file needs it. Torch from PyPI works for CPU tests.
 - Headless Linux needs `libegl1`, or SLEAP prediction fails on import.
-- PyTorch stopped building for CUDA 12.8 with release 2.12, so the `cuda128` choice will get an older PyTorch. Which versions the three CUDA choices get is unknown until the lock file is made. PyPI's Linux build of torch 2.16.0 is `+cu132`.
+- PyTorch stopped building for CUDA 12.8 with release 2.12, so the `cuda128` choice will get an older PyTorch. The versions that each choice gets are in the table above. PyPI's Linux build of torch 2.16.0 is `+cu132`.
 - SLEAP's own `pyproject.toml` offers CUDA 11.8, 12.8 and 13.0, which the draft follows.
 - GitHub blocks reading the repo's Actions settings from the cloud, so it is unknown whether Actions are switched on.
 - Runner label `xcode-27` gives macOS 27 on GitHub. SLEAP's own tests turn the Apple GPU off on hosted Macs.
@@ -150,9 +160,9 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 0, audit | Done | `docs/PLAN.md` | |
 | Step 1, mock-up | Approved 27.12.2026 | `docs/design/`, commit `a287f1a`; https://claude.ai/artifact/MKhrx1XFdb1BXsFkD5zCdz | Saved files match the approved version |
 | Step 2, old app to `legacy/` | Done | commit `4331ffc` | Nothing deleted. The old README stays at the top level with a note, until the new one is written |
-| Step 2, project files | Committed | `pyproject.toml`, `src/autosleap/`, `tests/`, `README.md` | Tests passed on Linux from a PyPI-only version of the settings. The CPU and CUDA choices are untested until the lock file exists |
-| Step 2, `uv.lock` | Not started | | Next. Made on the Windows PC, because the user moved the work there |
-| Step 2, tests on Windows, Linux and macOS 27 | Not started | | Never run on GitHub |
+| Step 2, project files | Committed | `pyproject.toml`, `src/autosleap/`, `tests/`, `README.md` | Tests passed on Linux from a PyPI-only version of the settings, and on Windows from `uv.lock` with `cuda130` |
+| Step 2, `uv.lock` | Done | `uv.lock` | Made on the Windows PC. All install choices resolve with the pinned SLEAP versions |
+| Step 2, tests on Windows, Linux and macOS 27 | Workflow added, no GitHub result yet | `.github/workflows/tests.yml` | Passed on the Windows PC only |
 | Step 2, new README | Written | `README.md` | The old one is `legacy/README.md` |
 | Step 2, Ponytail review | Not started | | |
 | Steps 3 to 6 | Not started | `docs/PLAN.md` | Commands and jobs; models and batch; front-end; documentation |
@@ -198,50 +208,12 @@ cfg.model_config.backbone_config.unet.in_channels = get_keras_first_layer_channe
 OmegaConf.save(cfg, dst / "training_config.yaml")
 ```
 
-**Draft for Step 2** (not committed: it needs `uv.lock`, or every run on GitHub fails)
-
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
-`.github/workflows/tests.yml`
-
-```yaml
-name: Tests
-
-on:
-  push:
-    branches: [update_dev]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # xcode-27 is GitHub's Apple Silicon machine with macOS 27.
-        os: [windows-latest, ubuntu-latest, xcode-27]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Install the graphics library SLEAP needs
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1
-      - run: uv sync --locked --extra cpu
-      - run: uv run --no-sync ruff check
-      - run: uv run --no-sync ruff format --check
-      - run: uv run --no-sync pytest
-```
-
 ## 11. Next steps
-1. **Next action:** make `uv.lock` in the local folder on the Windows PC, install the CUDA choice that fits its graphics card, and run the tests there.
-2. Add `.github/workflows/tests.yml` from section 10 together with `uv.lock`, commit to `update_dev`, and push.
-3. Check the test results on Windows, Linux and macOS 27 on GitHub, and fix what fails.
-4. End Step 2 with a Ponytail review and a report. Wait for the user before Step 3.
-5. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** check the test results on Windows, Linux and macOS 27 on GitHub, and fix what fails.
+2. End Step 2 with a Ponytail review and a report. Wait for the user before Step 3.
+3. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
 - Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location? Needed by Step 4.
