@@ -110,13 +110,14 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 **Commands**
 - 27 commands, about 460 arguments and options. The mock-up has 447 fields, because an input that can be given in two ways gets one field. `predict` has 118 and `trim` has 9 (8 fields).
 - `sleap predict … --gui` prints one JSON line per step (`n_processed`, `n_total`, `rate`, `eta`) and errors as JSON (`error`, `type`, `message`). Use it for progress.
-- `sleap predict --tracking.tracker` is rejected.
+- `sleap predict --tracking.tracker` is rejected, because that option doesn't exist. Use `--tracking --tracker bytetrack`.
+- `sleap predict` treats `--batch_size` and `--save_embeddings` differently when they are given at all, even with the default value. `Command.arguments(values, explicit={...})` passes a default on purpose.
 
 **Test results** (cloud machine, CPU only)
 - One 20-frame prediction through the command line: 6.6 seconds, of which 0.6 was prediction.
 - `sleap_nn.load_models(paths, …)` returns an object that can be reused. Reuse gave identical results in 6 runs: top-down, bottom-up and old UNet, each with and without tracking, 2 videos, 20 frames.
 - Converter: 7 of 7 SLEAP sample models converted; 6 compared on 20 frames, largest difference 0 pixels; `centered_instance_with_scaling` converted but not compared.
-- uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on a Mac.
+- uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on the user's own Mac.
 - Windows PC with an NVIDIA RTX 4500 Ada (driver 621.47), 27.12.2026: installed with `cuda130`, `torch.cuda.is_available()` is True, 4 of 4 tests passed, ruff clean.
 - GPU prediction there with `sleap predict --device cuda`, old UNet sample model on `small_robot.mp4`: 166 of 166 frames in 9.2 seconds. Points on the 3 frames that the test checks are within 0.01 pixels of its recorded values.
 
@@ -126,7 +127,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | `cuda118` | 2.7.1+cu118 | 0.22.1+cu118 | No |
 | `cuda128` | 2.11.0+cu128 | 0.26.0+cu128 | No |
 | `cuda130` | 2.14.1+cu130 | 0.29.1+cu130 | Yes, on Windows |
-| No extra (Apple Silicon) | 2.16.0 | 0.29.2 | No |
+| No extra (Apple Silicon) | 2.16.0 | 0.29.2 | Yes, on GitHub, without the Apple GPU |
 
 | Full run, 1100 frames | Detections | Frames per second |
 |---|---|---|
@@ -142,7 +143,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - Headless Linux needs `libegl1`, or SLEAP prediction fails on import.
 - PyTorch stopped building for CUDA 12.8 with release 2.12, so the `cuda128` choice will get an older PyTorch. The versions that each choice gets are in the table above. PyPI's Linux build of torch 2.16.0 is `+cu132`.
 - SLEAP's own `pyproject.toml` offers CUDA 11.8, 12.8 and 13.0, which the draft follows.
-- GitHub Actions are switched on. On 28.12.2026 at 22:33 UTC the `xcode-27` job of the first run was still waiting for a machine.
+- GitHub Actions are switched on. The `xcode-27` job of the first run was cancelled on 28.12.2026, because GitHub had no free machine. The second run got one.
 - Runner label `xcode-27` gives macOS 27 on GitHub. SLEAP's own tests turn the Apple GPU off on hosted Macs.
 - NiceGUI listens on `0.0.0.0` by default outside native mode. Set the host to `127.0.0.1`.
 - Old model settings can state the wrong number of colour channels. Read it from the `.h5` weights.
@@ -162,10 +163,12 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 2, old app to `legacy/` | Done | commit `4331ffc` | Nothing deleted. The old README is `legacy/README.md` |
 | Step 2, project files | Committed | `pyproject.toml`, `src/autosleap/`, `tests/`, `README.md` | Tests passed on Linux from a PyPI-only version of the settings, and on Windows from `uv.lock` with `cuda130` |
 | Step 2, `uv.lock` | Done | `uv.lock` | Made on the Windows PC. All install choices resolve with the pinned SLEAP versions |
-| Step 2, tests on Windows, Linux and macOS 27 | Windows and Linux passed, macOS 27 waiting for a machine | `.github/workflows/tests.yml`, run 52399429915 on commit `bb08f30` | `windows-latest` and `ubuntu-latest` passed from `uv.lock` with `cpu` |
+| Step 2, tests on Windows, Linux and macOS 27 | Passed on all three | `.github/workflows/tests.yml`, run 52418095572 on commit `5fdacd6` | From `uv.lock` with `cpu`. On a Mac that installs the version without an extra |
 | Step 2, new README | Written | `README.md` | The old one is `legacy/README.md` |
 | Step 2, Ponytail review | Done | `tests/conftest.py` | One change: the tests no longer keep the downloaded sample archive |
-| Steps 3 to 6 | Not started | `docs/PLAN.md` | Commands and jobs; models and batch; front-end; documentation |
+| Step 3, commands | Written | `src/autosleap/commands.py`, `tests/test_commands.py` | 27 commands, 447 fields, read from the installed packages |
+| Step 3, job runner | Written | `src/autosleap/jobs.py`, `tests/test_jobs.py` | Bugs 2, 4 and 7 have tests that fail when the bug is put back. 111 tests passed on the Windows PC on 29.12.2026 |
+| Steps 4 to 6 | Not started | `docs/PLAN.md` | Models and batch; front-end; documentation |
 
 **Mock-up details**
 - "Start here" is the whole clickable app. The other seven frames are fixed views of it: Batch finished, Models empty, Models, Tools trim, Tools predict, Jobs, Batch in dark mode.
@@ -211,11 +214,13 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** check the macOS 27 test result on GitHub, and fix what fails.
-2. End Step 2 with a report. Wait for the user before Step 3.
-3. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** check the GitHub test results for Step 3 on all three systems, and fix what fails.
+2. Report on Step 3. Wait for the user before Step 4.
+3. Steps 4 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
+- `sleap label` opens a window and would hold up the job queue until it is closed. Should it run outside the queue? Needed by Step 5.
+- Commands without an output path, such as `train`, can write into the folder they run in. That is now AutoSLEAP's data folder unless the job names another. Which folder should the app use? Needed by Step 5.
 - Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location? Needed by Step 4.
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
