@@ -122,7 +122,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 | Install choice in `uv.lock` | torch | torchvision | Installed and run |
 |---|---|---|---|
-| `cpu` (Windows, Linux) | 2.16.0+cpu | 0.29.2+cpu | No |
+| `cpu` (Windows, Linux) | 2.16.0+cpu | 0.29.2+cpu | Yes, on GitHub |
 | `cuda118` | 2.7.1+cu118 | 0.22.1+cu118 | No |
 | `cuda128` | 2.11.0+cu128 | 0.26.0+cu128 | No |
 | `cuda130` | 2.14.1+cu130 | 0.29.1+cu130 | Yes, on Windows |
@@ -142,7 +142,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - Headless Linux needs `libegl1`, or SLEAP prediction fails on import.
 - PyTorch stopped building for CUDA 12.8 with release 2.12, so the `cuda128` choice will get an older PyTorch. The versions that each choice gets are in the table above. PyPI's Linux build of torch 2.16.0 is `+cu132`.
 - SLEAP's own `pyproject.toml` offers CUDA 11.8, 12.8 and 13.0, which the draft follows.
-- GitHub blocks reading the repo's Actions settings from the cloud, so it is unknown whether Actions are switched on.
+- GitHub Actions are switched on. On 28.12.2026 at 22:33 UTC the `xcode-27` job of the first run was still waiting for a machine.
 - Runner label `xcode-27` gives macOS 27 on GitHub. SLEAP's own tests turn the Apple GPU off on hosted Macs.
 - NiceGUI listens on `0.0.0.0` by default outside native mode. Set the host to `127.0.0.1`.
 - Old model settings can state the wrong number of colour channels. Read it from the `.h5` weights.
@@ -159,12 +159,12 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Plan notes | Saved | `docs/PLAN_NOTES.md` | Written before the mock-up was approved |
 | Step 0, audit | Done | `docs/PLAN.md` | |
 | Step 1, mock-up | Approved 27.12.2026 | `docs/design/`, commit `a287f1a`; https://claude.ai/artifact/MKhrx1XFdb1BXsFkD5zCdz | Saved files match the approved version |
-| Step 2, old app to `legacy/` | Done | commit `4331ffc` | Nothing deleted. The old README stays at the top level with a note, until the new one is written |
+| Step 2, old app to `legacy/` | Done | commit `4331ffc` | Nothing deleted. The old README is `legacy/README.md` |
 | Step 2, project files | Committed | `pyproject.toml`, `src/autosleap/`, `tests/`, `README.md` | Tests passed on Linux from a PyPI-only version of the settings, and on Windows from `uv.lock` with `cuda130` |
 | Step 2, `uv.lock` | Done | `uv.lock` | Made on the Windows PC. All install choices resolve with the pinned SLEAP versions |
-| Step 2, tests on Windows, Linux and macOS 27 | Workflow added, no GitHub result yet | `.github/workflows/tests.yml` | Passed on the Windows PC only |
+| Step 2, tests on Windows, Linux and macOS 27 | Windows and Linux passed, macOS 27 waiting for a machine | `.github/workflows/tests.yml`, run 52399429915 on commit `bb08f30` | `windows-latest` and `ubuntu-latest` passed from `uv.lock` with `cpu` |
 | Step 2, new README | Written | `README.md` | The old one is `legacy/README.md` |
-| Step 2, Ponytail review | Not started | | |
+| Step 2, Ponytail review | Done | `tests/conftest.py` | One change: the tests no longer keep the downloaded sample archive |
 | Steps 3 to 6 | Not started | `docs/PLAN.md` | Commands and jobs; models and batch; front-end; documentation |
 
 **Mock-up details**
@@ -211,13 +211,12 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** check the test results on Windows, Linux and macOS 27 on GitHub, and fix what fails.
-2. End Step 2 with a Ponytail review and a report. Wait for the user before Step 3.
+1. **Next action:** check the macOS 27 test result on GitHub, and fix what fails.
+2. End Step 2 with a report. Wait for the user before Step 3.
 3. Steps 3 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
 - Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location? Needed by Step 4.
-- Are GitHub Actions switched on for the repo?
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
