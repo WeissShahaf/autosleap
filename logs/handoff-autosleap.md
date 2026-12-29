@@ -187,6 +187,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 3, faults found and fixed | Done | Commits `7f70b4d` and `456f961` | Passwords in links were hidden wrongly. SLEAP errors were cut off or held colour codes |
 | Step 4, part 1 on GitHub | Windows and Linux passed | Run 52497817288 on commit `aed889a` | The Mac job was cancelled, because GitHub had no free machine |
 | Step 4, part 2 on GitHub | Windows and Linux passed | Run 52508318993 on commit `d2dd2c7` | The Mac job was cancelled twice, because GitHub had no free machine. 190 tests passed on the Windows PC |
+| Steps 3 and 4 on macOS 27 | Passed | Run 52570838448 on commit `2717731` | All three systems passed. Without the Apple GPU |
 | README | Rewritten 29.12.2026 with setup and use instructions | `README.md` | Every command and Python snippet was run on Windows with SLEAP's samples, except installing uv, git and the environment. The install lines were run with `--dry-run`. Update it when the window exists |
 | Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
 | Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
@@ -237,9 +238,8 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** check that the tests pass on macOS 27 on GitHub. The last run that got a Mac was the one on commit `456f961`.
-2. Step 4 is reported. Wait for the user before Step 5.
-3. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** Step 4 is reported. Wait for the user before Step 5.
+2. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
 - `sleap label` opens a window and would hold up the job queue until it is closed. Should it run outside the queue? Needed by Step 5.

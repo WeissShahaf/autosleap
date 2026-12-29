@@ -271,7 +271,7 @@ If the reason isn't clear, open the log that AutoSLEAP names at the end.
 
 ## About this project
 
-**Tested on:** the tests of the current version pass on Windows and Linux. Batches, the model library and the converter have not been tested on a Mac yet.
+**Tested on:** the tests of the current version pass on Windows, Linux and macOS 27 on Apple Silicon. The tests use the processor only. Of the graphics cards, only an NVIDIA GPU on Windows has been tried, not yet the GPU of a Mac.
 
 - [Plan](docs/PLAN.md): what is done and what comes next
 - [Approved design](docs/design/README.md): how the app will look
