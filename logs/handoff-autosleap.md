@@ -122,10 +122,17 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - SLEAP only logs a warning when a weight of an old model doesn't fit, and then predicts with random weights in that place. The library and the converter refuse such a model.
 - Old bottom-up and centroid models can hold an `OffsetRefinementHead`. The current SLEAP doesn't use it, with the old files or with converted ones. The converter leaves it out. Points can differ slightly from what SLEAP 1.3.3 gave.
 - A top-down pair is one centroid model with one `centered_instance` or one `multi_class_topdown` model. SLEAP itself doesn't check that both have the same keypoints. The library does.
+- The batch doesn't call `sleap_nn.load_models` directly. Its worker process runs SLEAP's own `predict` command for each video and gives it the model that is loaded already (`load_models` uses the same loader). So every option of `predict` works as in SLEAP, and the results are equal by test, with and without tracking.
+- When AutoSLEAP is killed, a SLEAP command goes on until it next prints something, which can take a whole render. The batch worker stops at once, because its input ends. Other commands, such as `train`, don't have this yet.
+- SLEAP can't write an `.h5` without any frames. When `--no_empty_frames` is on and nothing is found, the worker exports one empty frame.
+- The `.slp` of a batch holds an attribute `autosleap` with the video name, model name, fingerprint and options. It tells later where a result comes from.
+- A video in the same folder with the same name and another type changes the result name to `a.avi.model.slp`, also if only one of the two is in the batch.
+- A folder is searched for mp4, avi, mov, mj2, mkv and seq files. Tif, png and h5 videos must be chosen one by one, because such files are often something else.
 - SLEAP opens `best.ckpt` in a way that can run code hidden in the file. Only add models from people you trust.
 - uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on the user's own Mac.
 - Windows PC with an NVIDIA RTX 4500 Ada (driver 621.47), 27.12.2026: installed with `cuda130`, `torch.cuda.is_available()` is True, 4 of 4 tests passed, ruff clean.
 - GPU prediction there with `sleap predict --device cuda`, old UNet sample model on `small_robot.mp4`: 166 of 166 frames in 9.2 seconds. Points on the 3 frames that the test checks are within 0.01 pixels of its recorded values.
+- GPU batch there on 29.12.2026, 3 videos (2766 frames) with 2 models and tracking: 622 seconds for predict, export and render, of which rendering took about 170 (read from the log). Six single `sleap predict` runs took 499 seconds without export and render. So one load per batch saves about 10 seconds per video, which matters most for many short videos. Used GPU memory was 2633 MB before, at most 3367 MB during, and 2623 and 2645 MB after each model.
 
 | Install choice in `uv.lock` | torch | torchvision | Installed and run |
 |---|---|---|---|
@@ -178,9 +185,10 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 3, job runner | Written | `src/autosleap/jobs.py`, `tests/test_jobs.py` | Bugs 2, 4 and 7 have tests that fail when the bug is put back. 115 tests passed on the Windows PC on 29.12.2026 |
 | Step 3, tests on GitHub | Windows and Linux passed, one test to repeat on macOS 27 | Run 52490723293 on commit `456f961` | Windows and Linux 115 of 115, macOS 27 114 of 115. The Mac failure was a wrong check in the test, which is fixed |
 | Step 3, faults found and fixed | Done | Commits `7f70b4d` and `456f961` | Passwords in links were hidden wrongly. SLEAP errors were cut off or held colour codes |
+| Step 4, part 1 on GitHub | Windows and Linux passed | Run 52497817288 on commit `aed889a` | The Mac job was cancelled, because GitHub had no free machine |
 | Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
 | Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
-| Step 4, batch and `autosleap run` | Not started | `docs/PLAN.md` | |
+| Step 4, batch and `autosleap run` | Written | `src/autosleap/batch.py`, `worker.py`, `cli.py`, `tests/test_batch.py`, `tests/test_cli.py` | Bugs 3, 5, 6 and 8 have tests that fail when the bug is put back. Progress stands still while a video is exported and rendered |
 | Steps 5 and 6 | Not started | `docs/PLAN.md` | Front-end; documentation |
 
 **Mock-up details**
@@ -227,14 +235,14 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** write the batch and `autosleap run`, the second half of Step 4.
-2. Check that the tests pass on macOS 27 on GitHub. The last run that got a Mac was the one on commit `456f961`.
-3. Report on Step 4. Wait for the user before Step 5.
-4. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** check that the tests pass on macOS 27 on GitHub. The last run that got a Mac was the one on commit `456f961`.
+2. Report on Step 4. Wait for the user before Step 5.
+3. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
 - `sleap label` opens a window and would hold up the job queue until it is closed. Should it run outside the queue? Needed by Step 5.
 - Commands without an output path, such as `train`, can write into the folder they run in. That is now AutoSLEAP's data folder unless the job names another. Which folder should the app use? Needed by Step 5.
+- Until the window is there, a model can only be added with Python (see `README.md`). Should `autosleap` get a command for it?
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
