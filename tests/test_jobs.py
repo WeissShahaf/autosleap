@@ -71,9 +71,9 @@ def test_bug_4_success_needs_the_files(runner: JobRunner, tmp_path: Path, old_fi
 def test_bug_4_sleap_error_becomes_the_reason(
     runner: JobRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(
-        "GITHUB_ACTIONS", "true"
-    )  # on Linux, SLEAP then prints colours into a pipe    # SLEAP breaks its messages into lines of 80 characters, unless it is told otherwise.
+    # With this setting, SLEAP prints colours into a pipe on Linux.
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    # SLEAP breaks its messages into lines of 80 characters, unless it is told otherwise.
     missing = tmp_path / "a folder with a long name" / "and one more inside it" / "missing.slp"
     values = {"input_opt": missing, "output_path": tmp_path / "out.slp"}
     job = runner.add(Job(load_commands()["convert"].arguments(values)))
@@ -81,7 +81,7 @@ def test_bug_4_sleap_error_becomes_the_reason(
     assert job.state is State.FAILED
     assert job.reason.startswith("Invalid value for '-i' / '--input'")
     assert job.reason.endswith("missing.slp' does not exist.")
-    assert max(map(len, job.lines)) < 400
+    assert not any(" " * 50 in line or "─" * 50 in line for line in job.lines)
     log = job.log.read_text(encoding="utf-8")
     assert job.reason in log
     assert "\x1b" not in job.reason + log

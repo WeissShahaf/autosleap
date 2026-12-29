@@ -145,6 +145,8 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - SLEAP's own `pyproject.toml` offers CUDA 11.8, 12.8 and 13.0, which the draft follows.
 - GitHub Actions are switched on. The `xcode-27` job of the first run was cancelled on 28.12.2026, because GitHub had no free machine. The second run got one.
 - Runner label `xcode-27` gives macOS 27 on GitHub. SLEAP's own tests turn the Apple GPU off on hosted Macs.
+- On a Mac, macOS prints a long warning that starts with `objc` and says `Class AVFFrameReceiver is implemented in both`. Two installed packages bring their own copy of the same video library class. It did no harm in the tests so far. Watch for it in the check on the user's Mac.
+- SLEAP breaks its messages at 80 characters, and on Linux it can print colour codes into a pipe. The job runner sets `COLUMNS` and removes the codes.
 - NiceGUI listens on `0.0.0.0` by default outside native mode. Set the host to `127.0.0.1`.
 - Old model settings can state the wrong number of colour channels. Read it from the `.h5` weights.
 
@@ -167,7 +169,9 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 2, new README | Written | `README.md` | The old one is `legacy/README.md` |
 | Step 2, Ponytail review | Done | `tests/conftest.py` | One change: the tests no longer keep the downloaded sample archive |
 | Step 3, commands | Written | `src/autosleap/commands.py`, `tests/test_commands.py` | 27 commands, 447 fields, read from the installed packages |
-| Step 3, job runner | Written | `src/autosleap/jobs.py`, `tests/test_jobs.py` | Bugs 2, 4 and 7 have tests that fail when the bug is put back. 111 tests passed on the Windows PC on 29.12.2026 |
+| Step 3, job runner | Written | `src/autosleap/jobs.py`, `tests/test_jobs.py` | Bugs 2, 4 and 7 have tests that fail when the bug is put back. 115 tests passed on the Windows PC on 29.12.2026 |
+| Step 3, tests on GitHub | Windows and Linux passed, one test to repeat on macOS 27 | Run 52490723293 on commit `456f961` | Windows and Linux 115 of 115, macOS 27 114 of 115. The Mac failure was a wrong check in the test, which is fixed |
+| Step 3, faults found and fixed | Done | Commits `7f70b4d` and `456f961` | Passwords in links were hidden wrongly. SLEAP errors were cut off or held colour codes |
 | Steps 4 to 6 | Not started | `docs/PLAN.md` | Models and batch; front-end; documentation |
 
 **Mock-up details**
@@ -214,7 +218,7 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** check the GitHub test results for Step 3 on all three systems, and fix what fails.
+1. **Next action:** check that the Step 3 tests now pass on macOS 27 on GitHub.
 2. Report on Step 3. Wait for the user before Step 4.
 3. Steps 4 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
