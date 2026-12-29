@@ -25,8 +25,12 @@ from pathlib import Path
 from autosleap.commands import hide
 
 LINES_KEPT = 1000
-# Wide enough that SLEAP doesn't break a secret over two lines, where it wouldn't be found.
+# SLEAP breaks its messages at 80 characters by default, which cuts the reason for a failure.
+COLUMNS = "500"
+# Wide enough that it can't break a secret over two lines either, where it wouldn't be found.
 SECRET_COLUMNS = "10000"
+# Colours and links for a terminal. SLEAP prints them into a pipe too if FORCE_COLOR is set.
+TERMINAL_CODES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
 
 
 class State(StrEnum):
@@ -182,9 +186,11 @@ def data_folder() -> Path:
 
 
 def _start(arguments: list[str], folder: Path, secrets: Sequence[str]) -> subprocess.Popen:
-    environment = os.environ | {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-    if secrets:
-        environment["COLUMNS"] = SECRET_COLUMNS
+    environment = os.environ | {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUNBUFFERED": "1",
+        "COLUMNS": SECRET_COLUMNS if secrets else COLUMNS,
+    }
     return subprocess.Popen(
         arguments,
         cwd=folder,
@@ -219,6 +225,7 @@ def _follow(job: Job, log) -> int:
     """Read the output until the process ends, and return its exit code."""
     with job._process as process:
         for line in process.stdout:
+            line = TERMINAL_CODES.sub("", line)
             message = _message(line)
             if "n_processed" in message:
                 job.progress = Progress(
@@ -228,7 +235,8 @@ def _follow(job: Job, log) -> int:
                     message.get("eta") or 0.0,
                 )
                 continue
-            line = hide(line.rstrip(), job.secrets)
+            # Without the filling that SLEAP puts in its wide message boxes.
+            line = re.sub(r" {50,}|─{50,}", " ", hide(line.rstrip(), job.secrets))
             if message.get("error"):
                 text = message.get("message") or message.get("type") or ""
                 job._error = hide(str(text), job.secrets)

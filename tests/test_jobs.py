@@ -68,13 +68,23 @@ def test_bug_4_success_needs_the_files(runner: JobRunner, tmp_path: Path, old_fi
     assert str(output) in job.reason
 
 
-def test_bug_4_sleap_error_becomes_the_reason(runner: JobRunner, tmp_path: Path) -> None:
-    values = {"input_opt": tmp_path / "missing.slp", "output_path": tmp_path / "out.slp"}
+def test_bug_4_sleap_error_becomes_the_reason(
+    runner: JobRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "GITHUB_ACTIONS", "true"
+    )  # on Linux, SLEAP then prints colours into a pipe    # SLEAP breaks its messages into lines of 80 characters, unless it is told otherwise.
+    missing = tmp_path / "a folder with a long name" / "and one more inside it" / "missing.slp"
+    values = {"input_opt": missing, "output_path": tmp_path / "out.slp"}
     job = runner.add(Job(load_commands()["convert"].arguments(values)))
     assert job.ended.wait(120)
     assert job.state is State.FAILED
-    assert "missing.slp" in job.reason
-    assert "missing.slp" in job.log.read_text(encoding="utf-8")
+    assert job.reason.startswith("Invalid value for '-i' / '--input'")
+    assert job.reason.endswith("missing.slp' does not exist.")
+    assert max(map(len, job.lines)) < 400
+    log = job.log.read_text(encoding="utf-8")
+    assert job.reason in log
+    assert "\x1b" not in job.reason + log
 
 
 def test_bug_7_cancel_stops_the_children_and_the_next_job_runs(
@@ -152,6 +162,15 @@ def test_prediction_shows_progress(runner: JobRunner, sleap_samples: Path, tmp_p
     assert job.ended.wait(300)
     assert (job.state, job.reason) == (State.FINISHED, "")
     assert (job.progress.done, job.progress.total) == (20, 20)
+
+
+def test_secret_with_a_colour_code_inside_is_hidden(runner: JobRunner) -> None:
+    code = (
+        r"print('key abc\x1b[91mdef123\x1b[0m \x1b]8;;https://example.org\x1b\\link\x1b]8;;\x1b\\')"
+    )
+    job = runner.add(python(code, secrets=["abcdef123"]))
+    assert job.ended.wait(30)
+    assert list(job.lines) == ["key *** link"]
 
 
 def test_short_secret_is_hidden_in_the_shown_command() -> None:
