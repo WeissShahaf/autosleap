@@ -2,68 +2,283 @@
 
 Run [SLEAP](https://sleap.ai) pose-tracking models over many videos.
 
-**AutoSLEAP is being rebuilt on this branch, and there is no window to open yet.** What works today is the installation, which gives you the current SLEAP command line tools, and running a batch from the command line. The [plan](docs/PLAN.md) lists the steps, and the [approved design](docs/design/README.md) shows how the app will look. The old app is in [legacy/](legacy/README.md).
+**There is no AutoSLEAP window yet.** The app is being rebuilt on this branch. What works today is the command line: you type a command, and AutoSLEAP runs your models on your videos. This page shows how to set it up and use it.
 
-## Install
+- [Set up](#set-up)
+- [Quick start](#quick-start)
+- [Use](#use): [models](#models), [old models](#old-models), [run videos](#run-videos), [results](#results), [other SLEAP commands](#other-sleap-commands)
+- [If something goes wrong](#if-something-goes-wrong)
+- [About this project](#about-this-project)
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and git. uv installs Python 3.13 for you.
+## Set up
+
+You do this once. Type the commands in **PowerShell** on Windows, or in **Terminal** on Mac and Linux. Press Enter after each line.
+
+### 1. What you need
+
+- A computer with Windows, Linux (x86_64) or a Mac with Apple Silicon. An NVIDIA graphics card (GPU) or an Apple Silicon Mac makes it much faster.
+- About 5 GB of free disk space on Windows with an NVIDIA GPU. The download cache of uv needs more on top.
+- [git](https://git-scm.com/downloads), which downloads the code.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.13, SLEAP and everything else. You don't need conda.
+
+To install uv on Windows:
+
+```
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+To install uv on Mac or Linux:
+
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then close the window and open a new one, so that it finds uv.
+
+### 2. Get the code
 
 ```
 git clone --branch update_dev https://github.com/WeissShahaf/autosleap
 cd autosleap
 ```
 
-Then run the line for your computer:
+This makes a folder called `autosleap` and goes into it. Run all commands on this page from that folder. When you open a new window later, go there first with `cd`.
+
+### 3. Install
+
+Run the **one** line that fits your computer:
 
 | Computer | Command |
 |---|---|
 | Mac with Apple Silicon | `uv sync` |
-| Windows or Linux with an NVIDIA GPU | `uv sync --extra cuda130` |
-| Windows or Linux without a GPU | `uv sync --extra cpu` |
+| NVIDIA GPU, driver 580 or newer | `uv sync --extra cuda130` |
+| NVIDIA GPU, driver 525 to 579 | `uv sync --extra cuda128` |
+| NVIDIA GPU, driver 450 to 524 | `uv sync --extra cuda118` |
+| Windows or Linux without an NVIDIA GPU | `uv sync --extra cpu` |
 
-For older NVIDIA drivers, use `cuda128` or `cuda118` instead of `cuda130`. Linux without a screen also needs `sudo apt-get install libegl1`.
+To see your driver version, run `nvidia-smi` and look for `Driver Version` or `KMD Version` at the top. The numbers are [NVIDIA's minimum versions](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html). If you can, update the driver and use `cuda130`, the only GPU choice that has been tried so far.
 
-Use the same `--extra` in later `uv sync` and `uv run` commands, or uv switches PyTorch back.
+Linux without a screen also needs this:
 
-## Check the installation
+```
+sudo apt-get install libegl1
+```
+
+### 4. Check the installation
 
 ```
 uv run --no-sync sleap doctor
 ```
 
-## Run a batch
+With an NVIDIA GPU, the part `[GPU / CUDA]` should name your card, and the `PyTorch` line should say `CUDA`:
 
-AutoSLEAP keeps its own copy of your models. Until the window is there, add a model with Python. A top-down model is two folders, one centroid and one centered-instance model:
+```
+[GPU / CUDA]
+  NVIDIA Driver: 621.47
+  GPU 0:         NVIDIA RTX 4500 Ada Generation (20155 MB free / 23034 MB)
+  PyTorch:       v2.14.1+cu130 (CUDA 13.0)
+```
+
+If it doesn't, see [If something goes wrong](#if-something-goes-wrong).
+
+### Update later
+
+Get the newest code, then run the **same** install line as before. For example:
+
+```
+git pull
+uv sync --extra cuda130
+```
+
+- **Always use the same `--extra`.** Without it, uv replaces PyTorch with another version, and on Windows that one can't use the GPU.
+- **Keep `--no-sync` in the commands on this page.** Without it, `uv run` changes the installation in the same way.
+
+## Quick start
+
+You need a trained SLEAP model and a video.
+
+**1. Start Python:**
 
 ```
 uv run --no-sync python
->>> from pathlib import Path
->>> from autosleap.library import Library
->>> Library().add([Path("path/to/centroid"), Path("path/to/centered_instance")], "fly")
 ```
 
-Only add models from people you trust, because a model file can contain code that runs when SLEAP opens it.
+**2. Add your model.** Change the folder and the name `fly`, and paste this. A top-down model needs two folders, see [Models](#models).
 
-Then run videos, or whole folders of them, with one or more models:
+```python
+from pathlib import Path
+from autosleap.library import Library
+Library().add([Path(r"path/to/model_folder")], "fly")
+exit()
+```
+
+**3. Run a video:**
 
 ```
-uv run --no-sync autosleap run path/to/videos -m fly -- --tracking
+uv run --no-sync autosleap run "path/to/video.mp4" -m fly
 ```
 
-- Each video gets `video.model.slp`, `.h5` and `.mp4` in a folder called `tracked` beside it.
-- Options for SLEAP go after the two dashes. `uv run --no-sync sleap predict --help` lists them.
-- What you leave out is taken from your last run.
-- If results exist already, add `--skip` to keep them or `--replace` to make new ones. Old results stay until the new ones are complete.
-- The exit code is 0 if everything worked, 1 if a video failed, and 2 if there is something to correct first.
+**4. Look at the results.** They are in a new folder called `tracked`, beside your video: `video.fly.slp`, `video.fly.h5` and `video.fly.mp4`.
 
-## Run the tests
+## Use
+
+Put paths that contain spaces in quotes.
+
+### Models
+
+AutoSLEAP keeps its own copy of each model in a library. Your original files are never changed, and you can move them afterwards.
+
+> **Only add models from people you trust.** A model file can contain code that runs when SLEAP opens it.
+
+**What a model folder must contain**
+
+| Model | Files |
+|---|---|
+| Trained with a current SLEAP | `training_config.yaml` and `best.ckpt` |
+| Trained with an old SLEAP, UNet | `training_config.json` and `best_model.h5` |
+
+All Python lines below go into the Python that you start with `uv run --no-sync python`. Type `exit()` to leave it. Start with these two lines each time:
+
+```python
+from pathlib import Path
+from autosleap.library import Library
+```
+
+**Add a model that is one folder** (single-instance, bottom-up or multi-class bottom-up):
+
+```python
+Library().add([Path(r"path/to/model_folder")], "fly")
+```
+
+**Add a top-down model.** It is two folders: one centroid model, and one centered-instance or multi-class top-down model. Both must have the same keypoints. The order doesn't matter.
+
+```python
+Library().add([Path(r"path/to/centroid"), Path(r"path/to/centered_instance")], "mouse")
+```
+
+**See your models:**
+
+```python
+print(*[(m.name, m.type, m.keypoints, m.problem or "ready") for m in Library().models()], sep="\n")
+```
+
+**Names** become part of the result files. They can have up to 80 characters, but not `< > : " / \ | ? *`, no dot at the start or end, and no names that Windows reserves, such as `con`. Capital letters don't make a name different.
+
+If you train a model again, add it under a new name. The library keeps the version you added before.
+
+**Where the library is**
+
+| System | Folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\AutoSLEAP\models` |
+| Mac | `~/Library/Application Support/AutoSLEAP/models` |
+| Linux | `~/.local/share/autosleap/models` |
+
+To use another place, such as a shared lab folder, write `Library(Path(r"path/to/library"))` instead of `Library()`, and add `--library "path/to/library"` when you run videos.
+
+### Old models
+
+**Old UNet models work as they are.** Add them in the same way. You can also convert one to the current format, for example to start a new training from it:
+
+```python
+from autosleap.convert import convert
+convert(Library(), "old_fly", "new_fly")
+```
+
+This adds `new_fly` to the library and keeps `old_fly`.
+
+- Points can differ slightly from SLEAP 1.3.3, converted or not. Old bottom-up and centroid models can contain an extra step that refines the points, and the current SLEAP doesn't use it.
+- If the weights don't fit, AutoSLEAP refuses the model and says which ones.
+- **Old models that aren't UNet can't run.** They are listed with "Needs retraining".
+
+### Run videos
+
+**One video, or several:**
+
+```
+uv run --no-sync autosleap run "path/to/one.mp4" "path/to/two.avi" -m fly
+```
+
+**All videos in a folder.** AutoSLEAP takes the mp4, avi, mov, mj2, mkv and seq files directly inside it, not those in folders below it. Other video types that SLEAP reads, such as tif, must be named one by one.
+
+```
+uv run --no-sync autosleap run "path/to/videos" -m fly
+```
+
+**Several models.** Each one runs on every video:
+
+```
+uv run --no-sync autosleap run "path/to/videos" -m fly -m mouse
+```
+
+**With SLEAP options.** They go at the end, after two dashes. This one also tracks each animal from frame to frame:
+
+```
+uv run --no-sync autosleap run "path/to/videos" -m fly -- --tracking
+```
+
+To see all options, run `uv run --no-sync sleap predict --help`. AutoSLEAP sets the video, model and output options itself.
+
+**Good to know**
+
+- **Your last run is remembered.** What you leave out is taken from it: videos, models, library folder and SLEAP options. What you type always wins. To run without the SLEAP options of last time, end the command with `--` and nothing after it.
+- **Existing results are never replaced without asking.** The run stops and tells you. Then add `--skip` to keep them, or `--replace` to make new ones. Put this before the two dashes. Old results stay until the new ones are complete.
+- **One bad video doesn't stop the others.** You see `finished`, `skipped` or `failed` with the reason for each video.
+- **To stop,** press Ctrl+C. Results that are finished stay.
+
+### Results
+
+| File | What it is for |
+|---|---|
+| `video.model.slp` | The predictions. Open it in SLEAP to look at them or correct them |
+| `video.model.h5` | The points as numbers, for analysis in Python, MATLAB or other programs |
+| `video.model.mp4` | The video with the points drawn on it, at the original speed |
+
+If a folder has two videos that differ only in type, such as `a.mp4` and `a.avi`, the type is part of the name: `a.avi.model.slp`.
+
+At the end of a run, AutoSLEAP prints where the log is. The logs are in the folder `logs`, beside the `models` folder from the table above.
+
+For scripts, the exit code is 0 if everything worked, 1 if a video failed, 2 if there is something to correct first, and 130 if you stopped it.
+
+### Other SLEAP commands
+
+The installation includes the current SLEAP tools. Put `uv run --no-sync` before each one:
+
+| Command | What it does |
+|---|---|
+| `uv run --no-sync sleap label` | Opens SLEAP's own window, for labelling and training |
+| `uv run --no-sync sleap --help` | Lists the commands of SLEAP, such as `train`, `predict` and `render` |
+| `uv run --no-sync sio --help` | Lists tools for label and video files |
+| `uv run --no-sync sleap-nn --help` | Lists tools for training and evaluating models |
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `uv` is not found | Close the window and open a new one |
+| `sleap doctor` doesn't show CUDA in the `PyTorch` line | Run your install line from [step 3](#3-install) again, with the `--extra` |
+| `Add --skip to keep these results, or --replace to make new ones` | Results exist already. Add one of the two |
+| `This is a centered_instance model. Add its centroid model too.` | A top-down model needs both folders, see [Models](#models) |
+| `This is a centroid model. Add its centered-instance model too.` | The same |
+| `There is no model called ...` | Check the name with the line under "See your models". Capital letters matter here |
+| `... is not a SLEAP model: it has no training_config file` | Choose the folder that contains the files listed under [Models](#models) |
+| `Could not read ... it reports no frames` | The video is damaged or not complete. Copy it again |
+| `Choose at least one video and one model` | On the first run, give both |
+
+If the reason isn't clear, open the log that AutoSLEAP names at the end.
+
+## About this project
+
+**Tested on:** the tests of the current version pass on Windows and Linux. Batches, the model library and the converter have not been tested on a Mac yet.
+
+- [Plan](docs/PLAN.md): what is done and what comes next
+- [Approved design](docs/design/README.md): how the app will look
+- [Old app](legacy/README.md): the version for SLEAP 1.3.3
+
+To run the tests (the first time downloads 28 MB of SLEAP's sample models and videos):
 
 ```
 uv run --no-sync pytest
 ```
 
-The first run downloads SLEAP's sample models from PyPI (28 MB).
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+MIT license, see [LICENSE](LICENSE).

@@ -186,6 +186,8 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 3, tests on GitHub | Windows and Linux passed, one test to repeat on macOS 27 | Run 52490723293 on commit `456f961` | Windows and Linux 115 of 115, macOS 27 114 of 115. The Mac failure was a wrong check in the test, which is fixed |
 | Step 3, faults found and fixed | Done | Commits `7f70b4d` and `456f961` | Passwords in links were hidden wrongly. SLEAP errors were cut off or held colour codes |
 | Step 4, part 1 on GitHub | Windows and Linux passed | Run 52497817288 on commit `aed889a` | The Mac job was cancelled, because GitHub had no free machine |
+| Step 4, part 2 on GitHub | Windows and Linux passed | Run 52508318993 on commit `d2dd2c7` | The Mac job was cancelled twice, because GitHub had no free machine. 190 tests passed on the Windows PC |
+| README | Rewritten 29.12.2026 with setup and use instructions | `README.md` | Every command and Python snippet was run on Windows with SLEAP's samples, except installing uv, git and the environment. The install lines were run with `--dry-run`. Update it when the window exists |
 | Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
 | Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
 | Step 4, batch and `autosleap run` | Written | `src/autosleap/batch.py`, `worker.py`, `cli.py`, `tests/test_batch.py`, `tests/test_cli.py` | Bugs 3, 5, 6 and 8 have tests that fail when the bug is put back. Progress stands still while a video is exported and rendered |
@@ -236,7 +238,7 @@ The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI
 
 ## 11. Next steps
 1. **Next action:** check that the tests pass on macOS 27 on GitHub. The last run that got a Mac was the one on commit `456f961`.
-2. Report on Step 4. Wait for the user before Step 5.
+2. Step 4 is reported. Wait for the user before Step 5.
 3. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
