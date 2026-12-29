@@ -108,6 +108,7 @@ uv run --no-sync python
 ```python
 from pathlib import Path
 from autosleap.library import Library
+
 Library().add([Path(r"path/to/model_folder")], "fly")
 exit()
 ```
@@ -182,6 +183,7 @@ To use another place, such as a shared lab folder, write `Library(Path(r"path/to
 
 ```python
 from autosleap.convert import convert
+
 convert(Library(), "old_fly", "new_fly")
 ```
 
