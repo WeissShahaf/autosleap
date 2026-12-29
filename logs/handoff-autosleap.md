@@ -74,9 +74,10 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Plan and notes live in `docs/PLAN.md` and `docs/PLAN_NOTES.md` | "save plan as .md file in repo" and "save your notes too" |
 | Empty model list; the four old models are not carried over | "start with a clean slate on models" |
 | macOS means Apple Silicon only | "Apple Silicon" |
+| The model library keeps its own copy of each model | "Start Step 4, copy the models, and push to update_dev" (29.12.2026, 09:55 UTC) |
 | "Ponytail" means https://github.com/DietrichGebert/ponytail, rules followed but not installed | Claude's reading, stated in the approved plan |
 
-**Claude's proposals, not confirmed by the user:** the model library that keeps its own copy of each model, one model load per batch, one job at a time, Python 3.13.
+**Claude's proposals, not confirmed by the user:** one model load per batch, one job at a time, Python 3.13.
 
 ## 7. Changed / rejected
 - CSV list of models → model library with one entry per model, holding both folders of a top-down model
@@ -117,6 +118,11 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - One 20-frame prediction through the command line: 6.6 seconds, of which 0.6 was prediction.
 - `sleap_nn.load_models(paths, …)` returns an object that can be reused. Reuse gave identical results in 6 runs: top-down, bottom-up and old UNet, each with and without tracking, 2 videos, 20 frames.
 - Converter: 7 of 7 SLEAP sample models converted; 6 compared on 20 frames, largest difference 0 pixels; `centered_instance_with_scaling` converted but not compared.
+- The sleap-nn 0.3.5 package that the tests download has six of these old models. `centered_instance_with_scaling` isn't in it, so the tests don't cover it. The other six convert, and 5 frames of each give the same points before and after.
+- SLEAP only logs a warning when a weight of an old model doesn't fit, and then predicts with random weights in that place. The library and the converter refuse such a model.
+- Old bottom-up and centroid models can hold an `OffsetRefinementHead`. The current SLEAP doesn't use it, with the old files or with converted ones. The converter leaves it out. Points can differ slightly from what SLEAP 1.3.3 gave.
+- A top-down pair is one centroid model with one `centered_instance` or one `multi_class_topdown` model. SLEAP itself doesn't check that both have the same keypoints. The library does.
+- SLEAP opens `best.ckpt` in a way that can run code hidden in the file. Only add models from people you trust.
 - uv resolution passes for Linux, Windows and Apple Silicon on Python 3.12 and 3.13. Nothing has been run on the user's own Mac.
 - Windows PC with an NVIDIA RTX 4500 Ada (driver 621.47), 27.12.2026: installed with `cuda130`, `torch.cuda.is_available()` is True, 4 of 4 tests passed, ruff clean.
 - GPU prediction there with `sleap predict --device cuda`, old UNet sample model on `small_robot.mp4`: 166 of 166 frames in 9.2 seconds. Points on the 3 frames that the test checks are within 0.01 pixels of its recorded values.
@@ -172,7 +178,10 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 3, job runner | Written | `src/autosleap/jobs.py`, `tests/test_jobs.py` | Bugs 2, 4 and 7 have tests that fail when the bug is put back. 115 tests passed on the Windows PC on 29.12.2026 |
 | Step 3, tests on GitHub | Windows and Linux passed, one test to repeat on macOS 27 | Run 52490723293 on commit `456f961` | Windows and Linux 115 of 115, macOS 27 114 of 115. The Mac failure was a wrong check in the test, which is fixed |
 | Step 3, faults found and fixed | Done | Commits `7f70b4d` and `456f961` | Passwords in links were hidden wrongly. SLEAP errors were cut off or held colour codes |
-| Steps 4 to 6 | Not started | `docs/PLAN.md` | Models and batch; front-end; documentation |
+| Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
+| Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
+| Step 4, batch and `autosleap run` | Not started | `docs/PLAN.md` | |
+| Steps 5 and 6 | Not started | `docs/PLAN.md` | Front-end; documentation |
 
 **Mock-up details**
 - "Start here" is the whole clickable app. The other seven frames are fixed views of it: Batch finished, Models empty, Models, Tools trim, Tools predict, Jobs, Batch in dark mode.
@@ -180,7 +189,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - These don't do anything yet: Add videos, Add a folder, Run in Tools, and the Batch option fields.
 - Checked in light and dark mode at desktop size, not on a phone.
 
-**Trial converter** (worked on all seven samples; a starting point for Step 4, not finished code)
+**Trial converter** (worked on all seven samples; replaced by `src/autosleap/convert.py`)
 
 ```python
 # usage: python convert.py OLD_MODEL_FOLDER NEW_FOLDER   (sleap-nn 0.3.5)
@@ -218,14 +227,14 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** check that the Step 3 tests now pass on macOS 27 on GitHub.
-2. Report on Step 3. Wait for the user before Step 4.
-3. Steps 4 to 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** write the batch and `autosleap run`, the second half of Step 4.
+2. Check that the tests pass on macOS 27 on GitHub. The last run that got a Mac was the one on commit `456f961`.
+3. Report on Step 4. Wait for the user before Step 5.
+4. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
 
 ## 12. Open questions ⚠️
 - `sleap label` opens a window and would hold up the job queue until it is closed. Should it run outside the queue? Needed by Step 5.
 - Commands without an output path, such as `train`, can write into the folder they run in. That is now AutoSLEAP's data folder unless the job names another. Which folder should the app use? Needed by Step 5.
-- Should the model library keep its own copy of each model (recommended, uses disk space) or only store the location? Needed by Step 4.
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
