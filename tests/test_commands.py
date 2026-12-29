@@ -191,3 +191,16 @@ def test_secrets_are_hidden(name: str, values: dict, secret: str) -> None:
     secrets = command.secrets(values)
     assert secret not in hide(" ".join(command.arguments(values)), secrets)
     assert secret not in hide(f"error near '{secret}'", secrets)
+
+
+@pytest.mark.parametrize("link", ["http://@host/x.mp4", "http://:@host/x.mp4"])
+def test_link_with_an_empty_login_hides_nothing_else(link: str) -> None:
+    secrets = load_commands()["show"].secrets({"path_opt": link})
+    assert "" not in secrets
+    assert hide("sleap: predict", secrets) == "sleap: predict"
+
+
+def test_password_is_hidden_as_typed_and_decoded() -> None:
+    link = "https://me:p%40ss@example.org/a.slp"
+    secrets = load_commands()["show"].secrets({"path_opt": link})
+    assert hide("p%40ss and p@ss", secrets) == "*** and ***"

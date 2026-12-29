@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import click
 
@@ -141,6 +141,7 @@ class Command:
         for field, value in self._given(values):
             for text in _strings(value):
                 found.update(_secret_parts(text, field.is_secret))
+        found.discard("")  # hiding nothing would put *** between all letters
         return tuple(sorted(found, key=len, reverse=True))
 
     def _given(self, values: Mapping[str, Any]) -> Iterator[tuple[Field, Any]]:
@@ -241,9 +242,9 @@ def _secret_parts(text: str, is_secret: bool) -> Iterator[str]:
     if URL.match(text):
         url = urlsplit(text)
         if "@" in url.netloc:
-            login = url.netloc.rpartition("@")[0]
-            yield login
-            yield login.partition(":")[2] or login
+            login = url.netloc.rpartition("@")[0].strip(":")
+            password = login.partition(":")[2] or login
+            yield from (login, password, unquote(password))
         if url.query:
             yield url.query
             yield from (value for _, value in parse_qsl(url.query) if len(value) >= 8)
