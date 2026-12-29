@@ -12,6 +12,9 @@ dependencies = [
     "sleap-nn==0.3.5",
 ]
 
+[project.scripts]
+autosleap = "autosleap.cli:main"
+
 # Without an extra, PyTorch comes from PyPI: the Apple GPU build on a Mac, CPU only on Windows.
 [project.optional-dependencies]
 cpu = ["torch", "torchvision"]

@@ -41,6 +41,7 @@ class State(StrEnum):
     FINISHED = "finished"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    SKIPPED = "skipped"  # only for a video in a batch
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,10 @@ class Job:
     outputs: Sequence[Path] = ()  # files or folders that must exist afterwards
     secrets: Sequence[str] = ()
     folder: Path | None = None  # where the command runs, by default AutoSLEAP's data folder
+    # One line for the command to read. Its input then stays open for as long as AutoSLEAP runs.
+    input: str | None = field(default=None, repr=False)
+    temporary: Sequence[Path] = ()  # folders to delete when the job has ended
+    results: list[dict] = field(default_factory=list)  # what AutoSLEAP's own worker reported
     state: State = State.WAITING
     reason: str = ""
     progress: Progress | None = None
@@ -106,7 +111,7 @@ class JobRunner:
             elif job.state is State.RUNNING:
                 job._cancelled = True
                 if job._process:
-                    _stop(job._process)
+                    stop(job._process.pid)
 
     def close(self) -> None:
         """Cancel everything. Also runs when Python exits."""
@@ -124,7 +129,7 @@ class JobRunner:
                 self._run(job)
             except Exception as error:  # noqa: BLE001 - the jobs after this one must still run
                 if job._process:
-                    _stop(job._process)
+                    stop(job._process.pid)
                 self._end(job, State.FAILED, hide(f"The job could not run: {error}", job.secrets))
 
     def _next(self) -> Job | None:
@@ -154,8 +159,10 @@ class JobRunner:
             print(job.shown, file=log, flush=True)
             with self._changed:
                 if not job._cancelled:
-                    job._process = _start([program, *job.arguments[1:]], folder, job.secrets)
+                    job._process = _start([program, *job.arguments[1:]], folder, job)
             code = _follow(job, log) if job._process else None
+        for path in job.temporary:
+            shutil.rmtree(path, ignore_errors=True)
 
         written = zip(outputs, before, strict=True)
         missing = [str(path) for path, old in written if _stamp(path) in (None, old)]
@@ -185,17 +192,17 @@ def data_folder() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "autosleap"
 
 
-def _start(arguments: list[str], folder: Path, secrets: Sequence[str]) -> subprocess.Popen:
+def _start(arguments: list[str], folder: Path, job: Job) -> subprocess.Popen:
     environment = os.environ | {
         "PYTHONIOENCODING": "utf-8",
         "PYTHONUNBUFFERED": "1",
-        "COLUMNS": SECRET_COLUMNS if secrets else COLUMNS,
+        "COLUMNS": SECRET_COLUMNS if job.secrets else COLUMNS,
     }
     return subprocess.Popen(
         arguments,
         cwd=folder,
         env=environment,
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL if job.input is None else subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",
@@ -206,11 +213,12 @@ def _start(arguments: list[str], folder: Path, secrets: Sequence[str]) -> subpro
     )
 
 
-def _stop(process: subprocess.Popen) -> None:
+def stop(pid: int) -> None:
+    """End a process and every process it started."""
     if sys.platform == "win32":
         taskkill = Path(os.environ["SYSTEMROOT"]) / "System32" / "taskkill.exe"
         subprocess.run(
-            [taskkill, "/PID", str(process.pid), "/T", "/F"],
+            [taskkill, "/PID", str(pid), "/T", "/F"],
             check=False,
             capture_output=True,
             creationflags=subprocess.CREATE_NO_WINDOW,
@@ -218,15 +226,21 @@ def _stop(process: subprocess.Popen) -> None:
     else:
         # A Mac answers PermissionError when only ended processes are left in the group.
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
+            os.killpg(pid, signal.SIGKILL)
 
 
 def _follow(job: Job, log) -> int:
     """Read the output until the process ends, and return its exit code."""
     with job._process as process:
+        if job.input is not None:
+            with contextlib.suppress(OSError):  # it ended already, and its output says why
+                print(job.input, file=process.stdin, flush=True)
         for line in process.stdout:
             line = TERMINAL_CODES.sub("", line)
             message = _message(line)
+            if "autosleap" in message:
+                job.results.append(message["autosleap"])
+                continue
             if "n_processed" in message:
                 job.progress = Progress(
                     message["n_processed"],
