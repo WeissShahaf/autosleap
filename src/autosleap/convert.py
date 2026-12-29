@@ -116,8 +116,9 @@ def compare(
         raise ModelError("The two models don't find the same keypoints")
     found = [np.abs(a - b)[~np.isnan(a)] for a, b in pairs]
     differences = np.concatenate(found) if found else np.empty(0)
-    largest = float(differences.max()) if differences.size else 0.0
-    return Comparison(len(pairs), differences.size // 2, largest)
+    if not differences.size:
+        raise ModelError("The models found nothing in these frames, so there is nothing to compare")
+    return Comparison(len(pairs), differences.size // 2, float(differences.max()))
 
 
 def _points(frame) -> np.ndarray:

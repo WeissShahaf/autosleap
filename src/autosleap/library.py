@@ -135,7 +135,7 @@ class Library:
             name=name,
             type=model_type,
             format=_common_format(parts),
-            keypoints=parts[0].keypoints,
+            keypoints=parts[-1].keypoints,
             parts=tuple(part.type for part in parts),
             fingerprint=fingerprint(parts),
             original=tuple(original) or tuple(str(part.folder) for part in parts),
@@ -260,7 +260,8 @@ def check_parts(folders: Sequence[Path]) -> tuple[list[Part], str]:
             "A top-down model needs one centroid and one centered-instance model. "
             f"These are {' and '.join(types)}."
         )
-    if first.keypoints != second.keypoints:
+    # The order doesn't matter: SLEAP finds them by name and uses the order of the second model.
+    if sorted(first.keypoints) != sorted(second.keypoints):
         raise ModelError(
             "The two models have different keypoints: "
             f"{', '.join(first.keypoints)} and {', '.join(second.keypoints)}"

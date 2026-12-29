@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from autosleap.library import (
     Format,
@@ -123,6 +124,22 @@ def test_parts_with_other_keypoints_are_refused(sleap_samples: Path) -> None:
 
     with pytest.raises(ModelError, match="different keypoints: A, B and head, thorax"):
         check_parts([head_thorax, sleap_samples / f"{OLD}.centroid"])
+
+
+def test_keypoints_in_another_order_are_accepted(
+    sleap_samples: Path, library: Library, tmp_path: Path
+) -> None:
+    centroid = tmp_path / "centroid"
+    shutil.copytree(sleap_samples / f"{NEW}_centroid", centroid)
+    settings = centroid / "training_config.yaml"
+    config = yaml.safe_load(settings.read_text(encoding="utf-8"))
+    config["data_config"]["skeletons"][0]["nodes"].reverse()
+    settings.write_text(yaml.safe_dump(config), encoding="utf-8")
+    assert read_part(centroid).keypoints == ("B", "A")
+
+    model = library.add([centroid, sleap_samples / f"{NEW}_centered_instance"], "fly")
+
+    assert model.keypoints == ("A", "B")
 
 
 def test_folder_without_weights_or_settings_is_refused(

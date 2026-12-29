@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import sleap_nn
 
 from autosleap.convert import check_old_weights, compare, convert, convert_part
 from autosleap.library import Format, Library, ModelError, read_part
@@ -79,6 +80,21 @@ def test_weights_that_do_not_fit_stop_everything(
 
     assert not (tmp_path / "new").exists()
     assert library.models() == []
+
+
+def test_nothing_found_is_not_the_same_points(
+    sleap_samples: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = [sleap_samples / "model_ckpts/minimal_instance_bottomup"]
+    load = sleap_nn.load_models
+    monkeypatch.setattr(
+        sleap_nn,
+        "load_models",
+        lambda paths, **options: load(paths, peak_threshold=1000.0, **options),
+    )
+
+    with pytest.raises(ModelError, match="nothing to compare"):
+        compare(folder, folder, sleap_samples / FLIES, frames=2)
 
 
 def test_convert_never_overwrites(sleap_samples: Path, library: Library) -> None:
