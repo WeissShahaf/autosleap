@@ -3,18 +3,15 @@
 import asyncio
 import json
 import shutil
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from helpers import opened, until
 from nicegui import ui
 from nicegui.testing.user import User
-from nicegui.testing.user_simulation import user_simulation
 
 from autosleap.jobs import State
 from autosleap.library import Library
-from autosleap.pages import register
-from autosleap.session import Session
 
 FLIES = "centered_pair_small.mp4"
 SHORT = {"frames": "0-7", "device": "cpu"}
@@ -37,27 +34,6 @@ def data(sleap_samples: Path, tmp_path: Path) -> Path:
     }
     (tmp_path / "data" / "settings.json").write_text(json.dumps(settings))
     return tmp_path / "data"
-
-
-@asynccontextmanager
-async def opened(data: Path):
-    """The window with this data folder, without its guard, which test_window.py tests."""
-    async with user_simulation() as user:
-        session = Session(data)
-        register(session)
-        try:
-            await until(lambda: session.models)
-            yield user, session
-        finally:
-            await asyncio.to_thread(session.close)
-
-
-async def until(condition, seconds: float = 240) -> None:
-    for _ in range(int(seconds * 20)):
-        if condition():
-            return
-        await asyncio.sleep(0.05)
-    raise AssertionError("took too long")
 
 
 def is_on(user: User, text: str) -> bool:

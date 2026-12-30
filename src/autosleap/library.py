@@ -110,6 +110,13 @@ class Library:
         files = (self.folder / model.name).rglob("*")
         return sum(file.stat().st_size for file in files if file.is_file())
 
+    def part_sizes(self, model: Model) -> list[int]:
+        """Bytes of the weights of each part. Empty for a damaged model."""
+        try:
+            return [read_part(folder).files[1].stat().st_size for folder in self.folders(model)]
+        except (OSError, ModelError):
+            return []
+
     def same_weights(self, fingerprint: str) -> list[str]:
         """Names of the models that have these weights already."""
         return [model.name for model in self.models() if model.fingerprint == fingerprint]

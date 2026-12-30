@@ -5,19 +5,31 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-import click
 from nicegui import run, ui
 
-from autosleap.batch import BatchError, Task, predict_arguments
+from autosleap.batch import Task, predict_arguments
 from autosleap.chooser import choose
 from autosleap.jobs import State
-from autosleap.library import Model, ModelError
-from autosleap.look import REFRESH, button, dot, frame, heading, look_of, paint, type_of
+from autosleap.library import Model
+from autosleap.look import (
+    REFRESH,
+    WRONG,
+    ask_path,
+    button,
+    dot,
+    frame,
+    heading,
+    look_of,
+    paint,
+    size_of,
+    tell,
+    type_of,
+    why,
+)
 from autosleap.session import Session
 
 DEVICES = {"": "Automatic", "cuda": "Graphics card", "mps": "Apple graphics", "cpu": "Processor"}
 IN_FORM = frozenset({"frames", "batch_size", "peak_threshold", "device", "tracking"})
-WRONG = (BatchError, ModelError, OSError, ValueError)
 
 
 class BatchPage:
@@ -67,28 +79,15 @@ class BatchPage:
             if chosen:
                 await run.io_bound(self.session.add_videos, [Path(path) for path in chosen])
         except WRONG as error:
-            self.tell(str(error))
+            tell(self.client, why(error))
 
     def paste(self) -> None:
         """Ask for the path of a video or folder."""
-        with ui.dialog() as dialog, ui.card().style("width:560px"):
-            field = ui.input("Path of a video or a folder").props("outlined").classes("w-full")
 
-            async def take() -> None:
-                try:
-                    path = Path((field.value or "").strip().strip('"'))
-                    if path == Path():
-                        raise BatchError("Type or paste a path first")
-                    await run.io_bound(self.session.add_videos, [path])
-                    dialog.close()
-                except WRONG as error:
-                    field.error = str(error)
+        async def take(path: Path) -> None:
+            await run.io_bound(self.session.add_videos, [path])
 
-            field.on("keydown.enter", take)
-            with ui.row().classes("gap-2.5"):
-                button("Cancel", dialog.close)
-                button("Add", take, main=True)
-        dialog.open()
+        ask_path("Path of a video or a folder", "Add", take, what="videos")
 
     @ui.refreshable_method
     def table(self) -> None:
@@ -301,7 +300,10 @@ class BatchPage:
         if not found:
             return
         panel = ui.element("section").props('role=alertdialog aria-label="Results already exist"')
-        ui.run_javascript(f"getHtmlElement({panel.id}).scrollIntoView({{block: 'nearest'}})")
+        # Once the question has its full height.
+        ui.run_javascript(
+            f"setTimeout(() => getHtmlElement({panel.id}).scrollIntoView({{block: 'end'}}), 100)"
+        )
         with (
             panel.classes("as-panel w-full p-5").style("border:2px solid var(--ink)"),
             ui.column().classes("gap-3"),
@@ -364,10 +366,8 @@ class BatchPage:
             self.waiting = await run.io_bound(session.plan)
             if not any(task.found for task in self.waiting):
                 await self.launch(None)
-        except click.ClickException as error:
-            self.fail(error.format_message())
         except WRONG as error:
-            self.fail(str(error))
+            self.fail(why(error))
         finally:
             session.starting = False
             self.question.refresh()
@@ -382,7 +382,7 @@ class BatchPage:
             try:
                 await self.launch(replace)
             except WRONG as error:
-                self.fail(str(error))
+                self.fail(why(error))
             finally:
                 self.session.starting = False
         self.question.refresh()
@@ -399,12 +399,7 @@ class BatchPage:
     def fail(self, reason: str) -> None:
         """Say why the batch can't start."""
         self.waiting = None
-        self.tell(reason)
-
-    def tell(self, text: str) -> None:
-        """Show a message in this tab, also if the button that was pressed is gone by now."""
-        with self.client:
-            ui.notify(text, type="warning", multi_line=True, timeout=10_000, close_button="Close")
+        tell(self.client, reason)
 
     def side_state(self) -> tuple:
         """What the panel at the side depends on."""
@@ -453,7 +448,7 @@ class BatchPage:
                 if path.exists():
                     with ui.row().classes("w-full no-wrap justify-between gap-3"):
                         ui.label(path.name).classes("as-mono")
-                        size = ui.label(_size(path.stat().st_size)).classes("as-small")
+                        size = ui.label(size_of(path.stat().st_size)).classes("as-small")
                         size.style("white-space:nowrap")
         if task.job:
             button("Open the log", lambda: ui.navigate.to("/jobs"))
@@ -466,11 +461,3 @@ def _describe(details: Any) -> str:
         return "Length not known"
     size = f"{details.width}×{details.height}"
     return f"{details.frames} frames, {details.fps:g} fps, {size}"
-
-
-def _size(count: float) -> str:
-    for unit in ("bytes", "KB", "MB"):
-        if count < 1024:
-            return f"{count:.0f} {unit}"
-        count /= 1024
-    return f"{count:.1f} GB"

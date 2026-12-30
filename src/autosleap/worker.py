@@ -11,16 +11,8 @@ from autosleap.jobs import State, stop
 
 
 def main() -> int:
-    """Read the work from AutoSLEAP, do it, and report on each video."""
-    # Libraries can hang if they look at an input that a thread is waiting on, so it moves.
-    # It is never closed, because Windows would wait there for the thread, and so forever.
-    pipe = os.dup(0)
-    with open(os.devnull) as nothing:
-        os.dup2(nothing.fileno(), 0)
-    with open(pipe, encoding="utf-8", closefd=False) as lines:
-        work = json.loads(lines.readline())
-    threading.Thread(target=_stop_with_autosleap, args=[pipe], daemon=True).start()
-
+    """Do the work from AutoSLEAP, and report on each video."""
+    work = read_work()
     _load_model_once()
     failed = 0
     for item in work:
@@ -36,6 +28,19 @@ def main() -> int:
         message = f"{failed} of {len(work)} videos failed"
         print(json.dumps({"error": True, "message": message}), flush=True)
     return 1 if failed else 0
+
+
+def read_work() -> Any:
+    """Read what to do, and from then on stop when AutoSLEAP does."""
+    # Libraries can hang if they look at an input that a thread is waiting on, so it moves.
+    # It is never closed, because Windows would wait there for the thread, and so forever.
+    pipe = os.dup(0)
+    with open(os.devnull) as nothing:
+        os.dup2(nothing.fileno(), 0)
+    with open(pipe, encoding="utf-8", closefd=False) as lines:
+        work = json.loads(lines.readline())
+    threading.Thread(target=_stop_with_autosleap, args=[pipe], daemon=True).start()
+    return work
 
 
 def run_video(item: dict[str, Any]) -> dict[str, int]:

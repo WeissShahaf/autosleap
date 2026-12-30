@@ -1,18 +1,21 @@
 """The colours, the frame around every page, and how the state of a run looks."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib.metadata import version
+from pathlib import Path
 
-from nicegui import ui
+import click
+from nicegui import Client, run, ui
 
 from autosleap.batch import Task
+from autosleap.chooser import choose
 from autosleap.jobs import Job, State
 from autosleap.library import Format, Model
 from autosleap.session import Session
 
-PAGES = {"Batch": "/", "Jobs": "/jobs"}
+PAGES = {"Batch": "/", "Models": "/models", "Jobs": "/jobs"}
 TYPES = {
     "single_instance": "Single instance",
     "centroid": "Centroid",
@@ -23,6 +26,8 @@ TYPES = {
     "multi_class_topdown": "Top-down with identities, 2 parts",
 }
 REFRESH = 0.5  # seconds
+# Errors that say what the person can do. AutoSLEAP's own are all ValueErrors.
+WRONG = (OSError, ValueError, click.ClickException)
 
 CSS = """
 :root{--bg:#f1f0f4;--panel:#fff;--ink:#17161b;--mut:#5a5866;--line:#d6d4de;--soft:#e6e4ec;
@@ -176,3 +181,63 @@ def heading(title: str, text: str) -> None:
     with ui.column().classes("gap-1"):
         ui.label(title).classes("as-title").props("role=heading aria-level=1")
         ui.label(text).classes("as-mut")
+
+
+def why(error: Exception) -> str:
+    """The text of an error, for people."""
+    return error.format_message() if isinstance(error, click.ClickException) else str(error)
+
+
+def tell(client: Client, text: str) -> None:
+    """Show a message in a tab, also if the button that was pressed is gone by now."""
+    with client:
+        ui.notify(text, type="warning", multi_line=True, timeout=10_000, close_button="Close")
+
+
+def size_of(count: float) -> str:
+    """Bytes in the unit that fits."""
+    for unit in ("bytes", "KB", "MB"):
+        if count < 1024:
+            return f"{count:.1f} MB" if unit == "MB" else f"{count:.0f} {unit}"
+        count /= 1024
+    return f"{count:.1f} GB"
+
+
+def ask_path(
+    label: str,
+    action: str,
+    take: Callable[[Path], Awaitable[None]],
+    note: str = "",
+    what: str = "folder",
+) -> None:
+    """Ask for a path: typed, pasted, or chosen in the computer's own window."""
+    with ui.dialog() as dialog, ui.card().style("width:600px").classes("gap-4 p-5"):
+        field = ui.input(label).props("outlined").classes("w-full").mark("path")
+        if note:
+            ui.label(note).classes("as-mut")
+
+        async def browse() -> None:
+            try:
+                if chosen := await run.io_bound(choose, what, field.value or ""):
+                    field.set_value(chosen[0])
+            except OSError as error:
+                field.error = str(error)
+
+        async def go() -> None:
+            text = (field.value or "").strip().strip('"')
+            if not text:
+                field.error = "Type or paste a path first"
+                return
+            try:
+                await take(Path(text).expanduser())
+                dialog.close()
+            except WRONG as error:
+                field.error = why(error)
+
+        field.on("keydown.enter", go)
+        with ui.row().classes("gap-2.5"):
+            button("Cancel", dialog.close)
+            button("Browse", browse)
+            button(action, go, main=True)
+    dialog.on("hide", dialog.delete)
+    dialog.open()

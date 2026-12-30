@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 import subprocess
 import sys
 from collections.abc import Iterable, Sequence
@@ -14,8 +15,8 @@ from typing import Any
 from autosleap.batch import RESULT_TYPES, BatchError, Task, find_videos, plan, start
 from autosleap.cli import read_settings, write_settings
 from autosleap.commands import load_commands
-from autosleap.jobs import JobRunner, State, data_folder
-from autosleap.library import Library, Model
+from autosleap.jobs import Job, JobRunner, State, data_folder
+from autosleap.library import Format, Library, Model, ModelError, read_part
 
 PICTURE_FRAME = 100  # the first frames of a video are often empty
 PICTURE_SIZE = 640
@@ -40,6 +41,12 @@ class Session:
         self.file = self.data / "settings.json"
         self.settings = read_settings(self.file)
         self.runner = JobRunner(self.data)
+        # Adding and converting takes seconds, so it doesn't wait for a batch that takes hours.
+        self.helper = JobRunner(self.data)
+        self.model_work = ""  # what goes on with a model right now
+        self.models_read = False
+        self.sizes: dict[str, list[int]] = {}  # bytes of weights of each part of a model
+        self.compared: dict[str, str] = {}
         self.tasks: list[Task] = []
         self.models: list[Model] = []
         self.details: dict[Path, Details] = {}
@@ -130,8 +137,54 @@ class Session:
 
     def read_models(self) -> None:
         """Look at the library again. Slow, so not for the thread that draws the window."""
-        self.models = self.library.models()
-        self.changes += 1
+        try:
+            models = self.library.models()
+            self.sizes = {model.name: self.library.part_sizes(model) for model in models}
+            self.models = models
+        finally:
+            self.models_read = True
+            self.changes += 1
+
+    def work_on_models(self, title: str, what: str, **more: Any) -> None:
+        """Add, convert or compare, and wait for it."""
+        if self.model_work:
+            raise ModelError(f"{self.model_work} a model already. Try again in a moment.")
+        self.model_work = title
+        try:
+            folders = [Path(folder) for folder in more.get("folders", ())]
+            if folders and all(read_part(item).format is not Format.OLD_UNET for item in folders):
+                self.library.add(folders, more["name"])  # only a copy, so it is quick
+            else:
+                result = self._help({"do": what, "library": str(self.library.folder)} | more)
+                if what == "compare":
+                    self.compared[more["second"]] = _describe(result, Path(more["video"]))
+            self.read_models()
+        finally:
+            self.model_work = ""
+
+    def change_model(self, name: str, **what: Any) -> None:
+        """Save other notes or default options."""
+        self.library.change(name, **what)
+        self.read_models()
+
+    def remove_model(self, name: str) -> None:
+        """Delete the library's copy, unless a run needs it. Ask the person before calling this."""
+        going = (State.WAITING, State.RUNNING)
+        if self.starting or any(
+            task.model.name == name and task.outcome[0] in going for task in self.tasks
+        ):
+            raise ModelError(f"{name} is in use. Wait for the batch, or cancel it.")
+        self.library.remove(name)
+        self.compared.pop(name, None)
+        self.read_models()
+
+    def move_library(self, folder: Path | None) -> None:
+        """Use another library folder, or the usual one. No model is moved."""
+        if folder and folder.exists() and not folder.is_dir():
+            raise ModelError(f"{folder} is not a folder")
+        self.save(library=str(folder.absolute()) if folder else None)
+        self.compared.clear()
+        self.read_models()
 
     def plan(self) -> list[Task]:
         """The runs for what is ticked. Slow, because it looks at the results that exist."""
@@ -196,7 +249,17 @@ class Session:
     def close(self) -> None:
         """Stop everything."""
         self._reader.shutdown(wait=False, cancel_futures=True)
+        self.helper.close()
         self.runner.close()
+
+    def _help(self, work: dict[str, Any]) -> dict[str, Any]:
+        """Let another program do what needs PyTorch, so its memory is free again afterwards."""
+        arguments = [sys.executable, "-m", "autosleap.convert"]
+        job = self.helper.add(Job(arguments, input=json.dumps(work)))
+        job.ended.wait()
+        if job.state is not State.FINISHED:
+            raise ModelError(job.reason or "Stopped before it was ready")
+        return job.results[-1]
 
     def _on(self, video: Path) -> bool:
         return video in self.ticked
@@ -250,3 +313,12 @@ def find_hardware() -> str:
         except (OSError, subprocess.SubprocessError):
             pass
     return "CPU only"
+
+
+def _describe(result: dict[str, Any], video: Path) -> str:
+    far = result["largest_difference"]
+    pixels = "0" if not far else "less than 0.001" if far < 0.001 else f"{far:.3g}"
+    return (
+        f"Compared on {result['frames']} frames of {video.name}. "
+        f"The largest difference between the two versions is {pixels} pixels."
+    )

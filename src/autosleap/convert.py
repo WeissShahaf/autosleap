@@ -1,14 +1,20 @@
-"""Turn old UNet models into the format SLEAP uses now."""
+"""Turn old UNet models into the format SLEAP uses now.
 
+The window runs this file as a program of its own, so PyTorch's memory is free again afterwards.
+"""
+
+import json
+import sys
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 import torch
 
 from autosleap.library import Format, Library, Model, ModelError, Part, read_part
+from autosleap.worker import read_work
 
 
 @dataclass(frozen=True)
@@ -135,3 +141,28 @@ def _same_weights(key: str, old: np.ndarray, new: torch.Tensor) -> bool:
     elif old.ndim == 2:
         old = old.T
     return old.shape == tuple(new.shape) and np.array_equal(old, new.cpu().numpy())
+
+
+def main() -> int:
+    """Add, convert or compare models, as the window asks."""
+    work = read_work()
+    library = Library(Path(work["library"]))
+    done = {}
+    try:
+        if work["do"] == "add":
+            library.add([Path(folder) for folder in work["folders"]], work["name"])
+        elif work["do"] == "convert":
+            convert(library, work["name"], work["new_name"])
+        else:
+            one, two = (library.folders(library.get(work[key])) for key in ("first", "second"))
+            done = asdict(compare(one, two, Path(work["video"]), work["frames"]))
+    except Exception as error:  # noqa: BLE001 - the window shows the reason
+        message = " ".join(str(error).split()) or type(error).__name__
+        print(json.dumps({"error": True, "message": message}), flush=True)
+        return 1
+    print(json.dumps({"autosleap": done}), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,6 +4,7 @@ from nicegui import ui
 
 from autosleap.batch_page import BatchPage
 from autosleap.jobs_page import JobsPage
+from autosleap.models_page import ModelsPage
 from autosleap.session import Session
 
 
@@ -13,6 +14,10 @@ def register(session: Session) -> None:
     @ui.page("/")
     def batch() -> None:
         BatchPage(session)
+
+    @ui.page("/models")
+    def models() -> None:
+        ModelsPage(session)
 
     @ui.page("/jobs")
     def jobs() -> None:
