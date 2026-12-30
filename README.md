@@ -277,6 +277,7 @@ The page Tools has all of these. To type them instead, put `uv run --no-sync` be
 | `There is no model called ...` | Check the name with the line under "See your models". Capital letters matter here |
 | `... is not a SLEAP model: it has no training_config file` | Choose the folder that contains the files listed under [Models](#models) |
 | `Could not read ... it reports no frames` | The video is damaged or not complete. Copy it again |
+| `Module onnx is not installed!` | The command `export-model` can't run yet, because this package is not part of the installation |
 | `Choose at least one video and one model` | On the first run, give both |
 
 If the reason isn't clear, open the log that AutoSLEAP names at the end.

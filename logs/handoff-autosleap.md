@@ -190,13 +190,13 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 4, part 1 on GitHub | Windows and Linux passed | Run 52497817288 on commit `aed889a` | The Mac job was cancelled, because GitHub had no free machine |
 | Step 4, part 2 on GitHub | Windows and Linux passed | Run 52508318993 on commit `d2dd2c7` | The Mac job was cancelled twice, because GitHub had no free machine. 190 tests passed on the Windows PC |
 | Steps 3 and 4 on macOS 27 | Passed | Run 52570838448 on commit `2717731` | All three systems passed. Without the Apple GPU |
-| README | Rewritten 29.12.2026 with setup and use instructions | `README.md` | Every command and Python snippet was run on Windows with SLEAP's samples, except installing uv, git and the environment. The install lines were run with `--dry-run`. Update it when the window exists |
+| README | Rewritten 29.12.2026 with setup and use instructions | `README.md` | Every command and Python snippet was run on Windows with SLEAP's samples, except installing uv, git and the environment. The install lines were run with `--dry-run`. The window was added on 30.12.2026 |
 | Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
 | Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
 | Step 4, batch and `autosleap run` | Written | `src/autosleap/batch.py`, `worker.py`, `cli.py`, `tests/test_batch.py`, `tests/test_cli.py` | Bugs 3, 5, 6 and 8 have tests that fail when the bug is put back. Progress stands still while a video is exported and rendered |
 | Step 5, part A: Batch and Jobs | Done, not pushed | `window.py`, `session.py`, `look.py`, `batch_page.py`, `jobs_page.py`, commit `731a260` | 224 tests passed on the Windows PC. GPU batch, reload, cancel, a damaged video, quitting and dark mode tried in the browser |
 | Step 5, part B: Models | Done, not pushed | `models_page.py`, `add_model.py`, commits `b4bf648` and `3956193` | 229 tests passed on the Windows PC |
-| Step 5, part C: Tools | Done, not pushed | `tools.py`, `form.py`, `tools_page.py`, `guard.py`, commit `c253287` | TESTS_C |
+| Step 5, part C: Tools | Done, not pushed | `tools.py`, `form.py`, `tools_page.py`, `guard.py`, commits `c253287` and `db9b245` | 254 tests passed on the Windows PC on `c253287`. After the fixes in `db9b245`, 145 tests in five test files passed. Real runs of `trim`, `config`, `train`, `predict` and `download` worked. `export-model` failed, because `onnx` is not installed |
 | Step 5, Ponytail review | Done | | Forms are built from `commands.py`, so no command has a page of its own. The special cases are in `tools.py` |
 | Step 6 | Not started | `docs/PLAN.md` | Documentation with screenshots of real data. The README already explains the window |
 
@@ -258,6 +258,7 @@ The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI
 
 ## 12. Open questions
 - May the Step 5 commits be pushed to `update_dev`? Asked on 30.12.2026, no answer yet.
+- `export-model` needs the packages of SLEAP's `export` extra: `onnx`, `onnxruntime` and `onnxscript`. May they be added to the installation? Until then the command fails with the message `Module onnx is not installed!`.
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
