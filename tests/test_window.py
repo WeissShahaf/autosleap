@@ -11,24 +11,25 @@ import pytest
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
+from autosleap.cli import main
+
 START = "import sys; from autosleap.window import open_window; sys.exit(open_window(show=False))"
 SOCKET = "/_nicegui_ws/socket.io/?EIO=4&transport=websocket"
 POLLING = "/_nicegui_ws/socket.io/?EIO=4&transport=polling"
 
 
-def start(folder, **options):
+def start(folder, code=START):
     """Start the window with its own data folder."""
     names = ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME")
     environment = os.environ | {name: str(folder) for name in names}
     # NiceGUI behaves differently if it finds that a test runs it.
     environment.pop("PYTEST_CURRENT_TEST", None)
     return subprocess.Popen(
-        [sys.executable, "-c", START],
+        [sys.executable, "-c", code],
         env=environment,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        **options,
     )
 
 
@@ -126,3 +127,58 @@ def test_starts_again_after_it_was_killed(tmp_path):
 def test_other_users_cannot_read_the_key(window):
     opener = next(window[2].rglob("open.html"))
     assert opener.stat().st_mode & 0o077 == 0
+
+
+def test_the_command_alone_opens_the_window(monkeypatch):
+    monkeypatch.setattr("autosleap.window.open_window", lambda: 7)
+    assert main([]) == 7
+
+
+QUIT = """
+import signal, sys, threading, time
+from pathlib import Path
+from autosleap import session, window
+from autosleap.jobs import Job, State
+
+kept = []
+make = session.Session.__init__
+def remember(self, *given):
+    make(self, *given)
+    kept.append(self)
+session.Session.__init__ = remember
+
+def quit_during_a_job():
+    while not kept:
+        time.sleep(0.1)
+    code = "import sys, time; print('up', flush=True); time.sleep(600)"
+    job = kept[0].runner.add(Job([sys.executable, "-c", code]))
+    while "up" not in job.lines:
+        time.sleep(0.1)
+    print("job", job._process.pid, flush=True)
+    signal.raise_signal(signal.SIGINT)
+
+threading.Thread(target=quit_during_a_job, daemon=True).start()
+code = window.open_window(show=False)
+print("ended", code, kept[0].runner.jobs[0].state, flush=True)
+"""
+
+
+def test_ctrl_c_stops_the_job_and_leaves_nothing(tmp_path):
+    process = start(tmp_path, QUIT)
+    output, _ = process.communicate(timeout=120)
+    assert "ended 0 cancelled" in output, output
+    assert "Traceback" not in output
+    assert not list(tmp_path.rglob("open.html"))
+    pid = int(re.search(r"job (\d+)", output)[1])
+    assert not is_running(pid)
+
+
+def is_running(pid):
+    if sys.platform == "win32":
+        listed = ["tasklist", "/FI", f"PID eq {pid}", "/NH"]
+        return str(pid) in subprocess.run(listed, capture_output=True, text=True, check=True).stdout
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True

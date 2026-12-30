@@ -1,5 +1,6 @@
 """Open the window: a web page that only this user's own browser can reach."""
 
+import logging
 import os
 import secrets
 import socket
@@ -94,18 +95,34 @@ def open_window(show: bool = True) -> int:
 def _serve(port: int, key: str) -> None:
     from nicegui import app, ui  # slow to import
 
-    from autosleap import pages
+    from autosleap.pages import register
+    from autosleap.session import Session
 
-    pages.register()
+    session = Session()
+    register(session)
     app.add_middleware(Guard, port=port, key=key)
-    ui.run(
-        host=HOST,
-        port=port,
-        title="AutoSLEAP",
-        reload=False,
-        show=False,
-        show_welcome_message=False,
-    )
+    logging.getLogger("asyncio").addFilter(_is_worth_showing)
+    try:
+        ui.run(
+            host=HOST,
+            port=port,
+            title="AutoSLEAP",
+            reload=False,
+            show=False,
+            show_welcome_message=False,
+            timeout_graceful_shutdown=3,  # a tab that is still open must not keep it running
+        )
+    except KeyboardInterrupt:
+        pass  # the way to quit
+    finally:
+        if session.busy:
+            print("Stopping the runs. Results that are finished stay.", flush=True)
+        session.close()
+
+
+def _is_worth_showing(record: logging.LogRecord) -> bool:
+    # Windows reports this whenever a tab is closed or loaded again.
+    return not (record.exc_info and isinstance(record.exc_info[1], ConnectionResetError))
 
 
 def _lock(path: Path) -> BinaryIO | None:

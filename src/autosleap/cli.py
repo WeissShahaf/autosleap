@@ -1,4 +1,4 @@
-"""The `autosleap` command: run a batch without the window."""
+"""The `autosleap` command: open the window, or run a batch without it."""
 
 import argparse
 import json
@@ -12,7 +12,15 @@ from typing import Any
 
 import click
 
-from autosleap.batch import BatchError, Task, find_videos, plan, predict_arguments, start
+from autosleap.batch import (
+    RESULT_TYPES,
+    BatchError,
+    Task,
+    find_videos,
+    plan,
+    predict_arguments,
+    start,
+)
 from autosleap.jobs import JobRunner, State, data_folder
 from autosleap.library import Library, ModelError
 
@@ -28,6 +36,10 @@ All of them: sleap predict --help
 def main(arguments: Sequence[str] | None = None) -> int:
     """Run the command and return its exit code."""
     typed = list(sys.argv[1:] if arguments is None else arguments)
+    if not typed:
+        from autosleap.window import open_window
+
+        return open_window()
     options = None
     if "--" in typed:
         cut = typed.index("--")
@@ -61,7 +73,8 @@ def run(chosen: argparse.Namespace, options: Sequence[str] | None) -> int:
     library = Library(Path(settings["library"]) if settings.get("library") else None)
     models = [library.get(name) for name in settings.get("models", [])]
     videos = find_videos(settings.get("videos", []))
-    tasks = plan(videos, models, settings.get("options", {}))
+    exports = settings.get("exports", RESULT_TYPES[1:])
+    tasks = plan(videos, models, settings.get("options", {}), exports)
     _show(tasks, library)
     if any(task.found for task in tasks) and chosen.replace is None:
         raise BatchError("Add --skip to keep these results, or --replace to make new ones")
@@ -104,7 +117,10 @@ def write_settings(file: Path, settings: dict[str, Any]) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="autosleap", description="Run SLEAP over many videos.")
+    parser = argparse.ArgumentParser(
+        prog="autosleap",
+        description="Run SLEAP over many videos. Without a command, the window opens.",
+    )
     commands = parser.add_subparsers(required=True, metavar="run")
     command = commands.add_parser(
         "run",

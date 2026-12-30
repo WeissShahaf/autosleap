@@ -2,12 +2,18 @@
 
 from nicegui import ui
 
+from autosleap.batch_page import BatchPage
+from autosleap.jobs_page import JobsPage
+from autosleap.session import Session
 
-def register() -> None:
+
+def register(session: Session) -> None:
     """Tell NiceGUI about every page."""
-    ui.page("/")(batch)
 
+    @ui.page("/")
+    def batch() -> None:
+        BatchPage(session)
 
-def batch() -> None:
-    """Choose videos and models, run them and see the results."""
-    ui.label("Batch")
+    @ui.page("/jobs")
+    def jobs() -> None:
+        JobsPage(session)
