@@ -105,6 +105,8 @@ class Form:
     def look_for(self, event: Any) -> None:
         """Show only the options with this text."""
         self.search = (event.value or "").strip().lower()
+        self.wrong.clear()  # the fields are drawn again, without what was wrong
+        self.changed()
         self.groups.refresh()
 
     @ui.refreshable_method
@@ -271,7 +273,7 @@ def _one(field: Field, text: str) -> Any:
 
 def _full_path(text: str) -> str:
     # A short one would end up in the folder where AutoSLEAP was started, which nobody sees.
-    if URL.match(text):
+    if URL.match(text) or text == "auto":  # `sleap doctor` then chooses the name itself
         return text
     path = Path(text).expanduser()
     if not path.is_absolute():

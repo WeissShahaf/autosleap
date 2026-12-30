@@ -60,6 +60,7 @@ class Job:
 
     arguments: Sequence[str]
     outputs: Sequence[Path] = ()  # files or folders that must exist afterwards
+    writes: Sequence[Path] = ()  # everything it was asked to write, whether it does or not
     secrets: Sequence[str] = ()
     folder: Path | None = None  # where the command runs, by default AutoSLEAP's data folder
     # One line for AutoSLEAP's own worker. A SLEAP command gets no input.
@@ -149,7 +150,11 @@ class JobRunner:
             return self._end(job, State.FAILED, f"{job.arguments[0]} is not installed")
         folder = (job.folder or self.data).absolute()
         outputs = [Path(path).absolute() for path in job.outputs]
-        for needed in (folder, self.data / "logs", *(path.parent for path in outputs)):
+        for needed in (
+            folder,
+            self.data / "logs",
+            *(path.parent for path in (*outputs, *job.writes)),
+        ):
             needed.mkdir(parents=True, exist_ok=True)
         before = [_stamp(path) for path in outputs]
         name = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}.log"

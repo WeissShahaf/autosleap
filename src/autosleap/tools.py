@@ -91,6 +91,8 @@ def needs_folder(command: Command, values: Mapping[str, Any]) -> bool:
 def result_name(command: Command, values: Mapping[str, Any]) -> str:
     """How the result will be called in the folder. Empty if SLEAP names it."""
     ending = ENDINGS[command.name]
+    if command.name == "download":
+        return Path(urlsplit(str(values.get("url", ""))).path).name or "download"
     if not ending:
         return ""
     names = ("model_paths", *sorted(INPUTS), "images_path")
@@ -120,19 +122,26 @@ def in_folder(command: Command, values: Mapping[str, Any], folder: Path) -> dict
     return dict(values) | {field: str(folder / result_name(command, values))}
 
 
+def written(command: Command, values: Mapping[str, Any]) -> list[Path]:
+    """The files and folders that the values name as output."""
+    if any(values.get(name) for name in ONLY_SHOWS):
+        return []
+    names = [*OUTPUTS, *MORE_OUTPUTS]
+    names += ["overlay_path"] if command.name == "predict" else []  # elsewhere it is an input
+    given = [str(values[name]) for name in names if values.get(name)]
+    paths = [Path(item).expanduser() for item in given if not URL.match(item) and item != "auto"]
+    if command.name == "download":
+        return [path / result_name(command, values) if path.is_dir() else path for path in paths]
+    return paths
+
+
 def replaced(
     command: Command, values: Mapping[str, Any], planned: Collection[Path] = ()
 ) -> list[Path]:
     """Files that the command may replace. `planned` are those that other jobs still make."""
-    if any(values.get(name) for name in ONLY_SHOWS):
-        return []
     inputs = {Path(str(item)) for name in INPUTS for item in _as_list(values.get(name))}
-    names = [*OUTPUTS, *MORE_OUTPUTS]
-    names += ["overlay_path"] if command.name == "predict" else []  # elsewhere it is an input
     found: dict[Path, None] = {}
-    for path in (Path(str(values[name])).expanduser() for name in names if values.get(name)):
-        if command.name == "download" and path.is_dir():
-            path /= Path(urlsplit(str(values.get("url", ""))).path).name
+    for path in written(command, values):
         if path in planned:
             found[path] = None
         if path.is_dir():
@@ -147,19 +156,22 @@ def replaced(
     return list(found)
 
 
+def may_replace(command: Command, values: Mapping[str, Any]) -> dict[str, Any]:
+    """The values after a yes to replacing files. Some commands have to be told."""
+    can_be_told = any(field.name == "overwrite" for field in command.fields)
+    return dict(values) | ({"overwrite": True} if can_be_told else {})
+
+
 def make_job(command: Command, values: Mapping[str, Any]) -> Job:
     """The job for these values. Ask about `replaced` files before this."""
-    values = dict(values)
-    if replaced(command, values) and any(field.name == "overwrite" for field in command.fields):
-        values["overwrite"] = True
-    output = next((str(values[name]) for name in OUTPUTS if values.get(name)), "")
-    checked = command.name in EXACT and output and not values.get("dry_run")
-    if command.name != "split" and not Path(output).suffix:
-        checked = False  # SLEAP adds the ending itself
+    writes = written(command, values)
+    # SLEAP adds the ending itself if there is none, except for the folder that `split` makes.
+    checked = command.name in EXACT and writes and (command.name == "split" or writes[0].suffix)
     folder = Path(str(values["config"])).absolute().parent if command.name == "train" else None
     return Job(
         command.arguments(values),
-        outputs=[Path(output).expanduser()] if checked else [],
+        outputs=writes[:1] if checked else [],
+        writes=writes,
         secrets=command.secrets(values),
         folder=folder,  # paths inside a settings file can be relative
     )

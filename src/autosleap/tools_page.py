@@ -28,6 +28,7 @@ from autosleap.tools import (
     asks_questions,
     in_folder,
     make_job,
+    may_replace,
     missing,
     needs_folder,
     open_apart,
@@ -220,7 +221,7 @@ class ToolsPage:
         async def go_on(chosen: dict[str, Any]) -> None:
             try:
                 jobs = [job for job in self.session.runner.jobs if not job.ended.is_set()]
-                planned = {path for job in jobs for path in job.outputs}
+                planned = {path for job in jobs for path in job.writes}
                 if old := await run.io_bound(replaced, command, chosen, planned):
                     self.ask_replace(old, command, chosen, launch)
                 else:
@@ -263,7 +264,7 @@ class ToolsPage:
             async def replace() -> None:
                 dialog.close()
                 try:
-                    await launch(command, values)
+                    await launch(command, may_replace(command, values))
                 except WRONG as error:
                     tell(self.client, why(error))
 

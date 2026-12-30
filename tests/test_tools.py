@@ -39,6 +39,7 @@ def test_says_what_is_still_needed() -> None:
         ("predict", {"data_path": "a/fly.mp4", "model_paths": ["m"]}, "fly.predictions.slp"),
         ("predict", {"data_path": "https://x.org/fly.mp4?key=1"}, "fly.predictions.slp"),
         ("export-model", {"model_paths": ["models/a.b"]}, "a.b.export"),
+        ("download", {"url": "https://x.org/a/fly.slp?key=1"}, "fly.slp"),
         ("config", {"slp_path": "a/fly.slp"}, "fly_config.yaml"),
     ],
 )
@@ -90,6 +91,37 @@ def test_finds_what_would_be_replaced(tmp_path: Path) -> None:
     assert tools.replaced(COMMANDS["trim"], values, planned) == planned
     assert found("split", input_opt="a.slp", output_dir="full") == ["full"]
     assert found("fix", input_opt="fly.mp4", output_path="fly.mp4") == ["fly.mp4", "fly.trim.mp4"]
+
+
+def test_a_file_that_a_waiting_job_makes_counts_as_there(tmp_path: Path) -> None:
+    for command, values in (
+        ("predict", {"data_path": "a.mp4", "model_paths": ["m"]}),
+        ("export-model", {"model_paths": ["m"]}),
+        ("reencode", {"input_opt": "a.mp4"}),
+    ):
+        chosen = tools.in_folder(COMMANDS[command], values, tmp_path / "new")
+        assert tools.replaced(COMMANDS[command], chosen) == []
+        job = tools.make_job(COMMANDS[command], chosen)
+        assert tools.replaced(COMMANDS[command], chosen, set(job.writes)) == list(job.writes)
+        agreed = COMMANDS[command].arguments(tools.may_replace(COMMANDS[command], chosen))
+        assert ("--overwrite" in agreed) == (command == "reencode")
+
+
+def test_settings_file_goes_into_a_new_folder(sleap_samples: Path, tmp_path: Path) -> None:
+    command = COMMANDS["config"]
+    labels = sleap_samples / "datasets" / "minimal_instance.pkg.slp"
+    values = tools.in_folder(command, {"slp_path": str(labels), "auto": True}, tmp_path / "new")
+    runner = JobRunner(tmp_path / "data")
+    job = runner.add(tools.make_job(command, values))
+    assert job.ended.wait(120)
+    runner.close()
+    assert job.state is State.FINISHED, job.reason
+    assert list((tmp_path / "new").glob("minimal_instance_config*.yaml"))
+
+
+def test_no_folders_are_made_for_links_and_names_that_sleap_chooses() -> None:
+    assert tools.written(COMMANDS["export"], {"output_path": "s3://lab/a.csv"}) == []
+    assert tools.written(COMMANDS["doctor"], {"output_file": "auto"}) == []
 
 
 def test_text_of_a_field_becomes_the_right_value() -> None:
