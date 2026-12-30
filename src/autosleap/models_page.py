@@ -20,6 +20,7 @@ from autosleap.look import (
     button,
     frame,
     heading,
+    open_once,
     size_of,
     tell,
     type_of,
@@ -50,6 +51,7 @@ class ModelsPage:
             session.library.folder,
             list(session.models),
             session.models_read,
+            bool(session.commands),
             session.model_work,
             dict(session.compared),
             session.busy,
@@ -81,7 +83,7 @@ class ModelsPage:
                 button("Add a model", self.start_adding, main=True)
         if self.session.model_work == "Adding":
             ui.label("Adding the model, this can take a minute").classes("as-strong mb-4")
-        if not self.session.models_read:
+        if not self.session.models_read or not self.session.commands:
             ui.label("Reading the library").classes("as-mut")
         elif not models and not self.adding:
             self.empty()
@@ -145,6 +147,7 @@ class ModelsPage:
                 "SLEAP can read old models only if they use UNet. "
                 "Train this one again with your labelled frames to use it here."
             )
+            button("Open training", lambda: ui.navigate.to("/tools?command=train"))
         if model.parts:
             self.facts(model)
             self.texts(model)
@@ -331,7 +334,7 @@ class ModelsPage:
             with ui.row().classes("gap-2.5"):
                 button("Keep it", dialog.close, main=True)
                 button("Remove it", remove)
-        dialog.open()
+        open_once(dialog)
 
     def start_adding(self) -> None:
         """Show the form for a new model."""

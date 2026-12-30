@@ -62,7 +62,7 @@ class Job:
     outputs: Sequence[Path] = ()  # files or folders that must exist afterwards
     secrets: Sequence[str] = ()
     folder: Path | None = None  # where the command runs, by default AutoSLEAP's data folder
-    # One line for the command to read. Its input then stays open for as long as AutoSLEAP runs.
+    # One line for AutoSLEAP's own worker. A SLEAP command gets no input.
     input: str | None = field(default=None, repr=False)
     temporary: Sequence[Path] = ()  # folders to delete when the job has ended
     results: list[dict] = field(default_factory=list)  # what AutoSLEAP's own worker reported
@@ -159,7 +159,10 @@ class JobRunner:
             print(job.shown, file=log, flush=True)
             with self._changed:
                 if not job._cancelled:
-                    job._process = _start([program, *job.arguments[1:]], folder, job)
+                    command = [program, *job.arguments[1:]]
+                    if job.input is None:  # the worker looks after itself
+                        command = [sys.executable, "-m", "autosleap.guard", *command]
+                    job._process = _start(command, folder, job)
             code = _follow(job, log) if job._process else None
         for path in job.temporary:
             shutil.rmtree(path, ignore_errors=True)
@@ -202,7 +205,7 @@ def _start(arguments: list[str], folder: Path, job: Job) -> subprocess.Popen:
         arguments,
         cwd=folder,
         env=environment,
-        stdin=subprocess.DEVNULL if job.input is None else subprocess.PIPE,
+        stdin=subprocess.PIPE,  # stays open, and its end tells that AutoSLEAP is gone
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",

@@ -15,7 +15,7 @@ from autosleap.jobs import Job, State
 from autosleap.library import Format, Model
 from autosleap.session import Session
 
-PAGES = {"Batch": "/", "Models": "/models", "Jobs": "/jobs"}
+PAGES = {"Batch": "/", "Models": "/models", "Tools": "/tools", "Jobs": "/jobs"}
 TYPES = {
     "single_instance": "Single instance",
     "centroid": "Centroid",
@@ -59,6 +59,11 @@ text-align:left;cursor:pointer}
 .as-row:last-child{border-bottom:0}
 .as-on{background:var(--soft)!important}
 .as-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.as-list{overflow:auto;max-height:760px}
+@media(max-width:1060px){.as-list{max-height:300px}}
+.as-group{border-top:1px solid var(--line)}
+.as-group .q-item{padding:0;min-height:52px}
+.as-group .nicegui-expansion-content{padding:0}
 .as-dot{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid var(--mut)}
 .as-grid{width:100%;min-width:760px;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .as-grid td,.as-grid th{text-align:left;font-weight:400;border-bottom:1px solid var(--line);
@@ -105,7 +110,8 @@ def look(state: State, reason: str, job: Job | None, report: dict) -> Look:
     if step := report.get("step"):
         return Look(step, "This can take a while", **blue)
     if not progress or not progress.total:
-        return Look("Starting", "", **blue)
+        # Most commands don't say how far they are.
+        return Look("Running" if job and job.input is None else "Starting", "", **blue)
     share = min(progress.done / progress.total, 1)
     text = f"{progress.done} of {progress.total} frames, {progress.rate:.1f} per second"
     fill = f"conic-gradient(var(--blue) {share:.0%}, transparent 0)"
@@ -203,6 +209,12 @@ def size_of(count: float) -> str:
     return f"{count:.1f} GB"
 
 
+def open_once(dialog: ui.dialog) -> None:
+    """Open a dialog that is gone for good when it closes."""
+    dialog.on_value_change(lambda event: None if event.value else dialog.delete())
+    dialog.open()
+
+
 def ask_path(
     label: str,
     action: str,
@@ -239,5 +251,4 @@ def ask_path(
             button("Cancel", dialog.close)
             button("Browse", browse)
             button(action, go, main=True)
-    dialog.on("hide", dialog.delete)
-    dialog.open()
+    open_once(dialog)

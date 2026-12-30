@@ -5,6 +5,7 @@ import io
 import json
 import subprocess
 import sys
+from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -14,9 +15,10 @@ from typing import Any
 
 from autosleap.batch import RESULT_TYPES, BatchError, Task, find_videos, plan, start
 from autosleap.cli import read_settings, write_settings
-from autosleap.commands import load_commands
+from autosleap.commands import Command, load_commands
 from autosleap.jobs import Job, JobRunner, State, data_folder
 from autosleap.library import Format, Library, Model, ModelError, read_part
+from autosleap.tools import START_VALUES
 
 PICTURE_FRAME = 100  # the first frames of a video are often empty
 PICTURE_SIZE = 640
@@ -47,6 +49,9 @@ class Session:
         self.models_read = False
         self.sizes: dict[str, list[int]] = {}  # bytes of weights of each part of a model
         self.compared: dict[str, str] = {}
+        self.commands: dict[str, Command] = {}  # empty until they are read
+        self.tool_values = defaultdict(dict, {k: dict(v) for k, v in START_VALUES.items()})
+        self.tool_jobs: dict[str, Job] = {}  # the last one of each command
         self.tasks: list[Task] = []
         self.models: list[Model] = []
         self.details: dict[Path, Details] = {}
@@ -62,7 +67,7 @@ class Session:
         self._reader.submit(self._read_hardware)
         self._reader.submit(self.read_models)
         self._read_details(self.videos)
-        self._reader.submit(load_commands)  # slow the first time, so not when Start is pressed
+        self._reader.submit(self._read_commands)
 
     @property
     def library(self) -> Library:
@@ -287,6 +292,10 @@ class Session:
 
     def _read_one(self, video: Path) -> None:
         self.details[video] = self.read_picture(video)
+        self.changes += 1
+
+    def _read_commands(self) -> None:
+        self.commands = load_commands()  # slow the first time, so not when Start is pressed
         self.changes += 1
 
     def _read_hardware(self) -> None:

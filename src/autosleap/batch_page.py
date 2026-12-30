@@ -234,6 +234,8 @@ class BatchPage:
                         value=kind in self.session.exports,
                         on_change=partial(self.export, kind),
                     )
+                link = ui.link("All prediction options", "/tools?command=predict")
+                link.style("color:var(--blue)")
             self.other_options()
 
     def other_options(self) -> None:

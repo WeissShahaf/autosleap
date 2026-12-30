@@ -3,11 +3,11 @@
 import json
 import os
 import sys
-import threading
 from pathlib import Path
 from typing import Any
 
-from autosleap.jobs import State, stop
+from autosleap.guard import take_input, watch
+from autosleap.jobs import State
 
 
 def main() -> int:
@@ -32,14 +32,10 @@ def main() -> int:
 
 def read_work() -> Any:
     """Read what to do, and from then on stop when AutoSLEAP does."""
-    # Libraries can hang if they look at an input that a thread is waiting on, so it moves.
-    # It is never closed, because Windows would wait there for the thread, and so forever.
-    pipe = os.dup(0)
-    with open(os.devnull) as nothing:
-        os.dup2(nothing.fileno(), 0)
+    pipe = take_input()
     with open(pipe, encoding="utf-8", closefd=False) as lines:
         work = json.loads(lines.readline())
-    threading.Thread(target=_stop_with_autosleap, args=[pipe], daemon=True).start()
+    watch(pipe)
     return work
 
 
@@ -106,14 +102,6 @@ def _load_model_once() -> None:
         return loaded[0]
 
     Predictor.from_model_paths = staticmethod(from_model_paths)
-
-
-def _stop_with_autosleap(pipe: int) -> None:
-    """The input ends when AutoSLEAP does, even if it was killed."""
-    while os.read(pipe, 1024):
-        pass
-    stop(os.getpid())
-    os._exit(1)
 
 
 def _report(item: dict[str, Any], state: State, reason: str = "", **more: Any) -> None:
