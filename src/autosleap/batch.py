@@ -47,9 +47,16 @@ class Task:
     model: Model
     results: tuple[Path, ...]
     options: dict[str, Any]
+    exports: tuple[str, ...] = RESULT_TYPES[1:]  # what to make besides the .slp
     found: str = ""  # where results that exist already come from
     skipped: bool = False
     job: Job | None = None
+
+    @property
+    def report(self) -> dict[str, Any]:
+        """The last thing the worker said about this video: its step, or what it found."""
+        reports = [item for item in self._reports() if item["video"] == str(self.video)]
+        return reports[-1] if reports else {}
 
     @property
     def outcome(self) -> tuple[State, str]:
@@ -59,16 +66,19 @@ class Task:
         if not self.job:
             return State.WAITING, ""
         ended, job_state = self.job.ended.is_set(), self.job.state
-        reports = [item for item in self.job.results if item["video"] == str(self.video)]
-        state = State(reports[-1]["state"]) if reports else State.WAITING
+        report = self.report
+        state = State(report["state"]) if report else State.WAITING
         if state in (State.FINISHED, State.FAILED):
-            return state, reports[-1]["reason"]
+            return state, report["reason"]
         if not ended:
             return state, ""
         if job_state is State.CANCELLED:
             return job_state, ""
         reason = self.job.reason or "The program ended without a result"
-        return State.FAILED, reason if reports else f"Not started: {reason}"
+        return State.FAILED, reason if report else f"Not started: {reason}"
+
+    def _reports(self) -> list[dict[str, Any]]:
+        return list(self.job.results) if self.job else []
 
 
 def find_videos(paths: Iterable[Path]) -> list[Path]:
@@ -90,10 +100,16 @@ def find_videos(paths: Iterable[Path]) -> list[Path]:
     return list(reversed(unique.values()))
 
 
-def plan(videos: Sequence[Path], models: Sequence[Model], options: Mapping[str, Any]) -> list[Task]:
+def plan(
+    videos: Sequence[Path],
+    models: Sequence[Model],
+    options: Mapping[str, Any],
+    exports: Iterable[str] = RESULT_TYPES[1:],
+) -> list[Task]:
     """Every video with every model, and what is known about results that exist already.
 
-    The options win over the default options of a model.
+    The options win over the default options of a model. The .slp is always made, `exports` are
+    the other files to make.
     """
     if not videos or not models:
         raise BatchError("Choose at least one video and one model")
@@ -106,7 +122,7 @@ def plan(videos: Sequence[Path], models: Sequence[Model], options: Mapping[str, 
         chosen = {key: value for key, value in model.options.items() if key not in RESERVED}
         for video in videos:
             results = _result_files(video, model.name, videos)
-            task = Task(video, model, results, chosen | dict(options))
+            task = Task(video, model, results, chosen | dict(options), tuple(exports))
             task.found = _origin(task)
             tasks.append(task)
     names = [os.path.normcase(task.results[0]) for task in tasks]
@@ -157,6 +173,7 @@ def _add_job(tasks: Sequence[Task], library: Library, runner: JobRunner) -> Job:
                 "arguments": predict_arguments(values),
                 "temporary": str(temporary.parent),
                 "results": [str(path) for path in task.results],
+                "exports": task.exports,
                 "all_frames": not task.options.get("frames"),
                 "record": _record(task),
             }

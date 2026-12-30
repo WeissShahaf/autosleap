@@ -26,20 +26,23 @@ def main() -> int:
     for item in work:
         _report(item, State.RUNNING)
         try:
-            run_video(item)
+            found = run_video(item)
         except Exception as error:  # noqa: BLE001 - the other videos must still run
             failed += 1
             _report(item, State.FAILED, _reason(error))
         else:
-            _report(item, State.FINISHED)
+            _report(item, State.FINISHED, **found)
     if failed:
         message = f"{failed} of {len(work)} videos failed"
         print(json.dumps({"error": True, "message": message}), flush=True)
     return 1 if failed else 0
 
 
-def run_video(item: dict[str, Any]) -> None:
-    """Predict, export and render one video. Old results stay until all three are ready."""
+def run_video(item: dict[str, Any]) -> dict[str, int]:
+    """Predict, export and render one video. Old results stay until the new ones are ready.
+
+    Returns how much was found.
+    """
     import h5py
     import sleap_io
     from sleap.cli import cli
@@ -48,17 +51,24 @@ def run_video(item: dict[str, Any]) -> None:
     temporary = [Path(item["temporary"]) / path.name for path in results]
     temporary[0].parent.mkdir(parents=True, exist_ok=True)
     slp, h5, mp4 = temporary
+    made = [path for path in temporary if path is slp or path.suffix in item["exports"]]
 
     labels = cli.commands["predict"].main(item["arguments"], standalone_mode=False)
     with h5py.File(slp, "a") as file:
         file.attrs["autosleap"] = json.dumps(item["record"])
-    if not labels.labeled_frames:  # SLEAP can't export nothing, but it can export an empty frame
+    frames = labels.labeled_frames
+    found = {"frames": len(frames), "detections": sum(len(frame.instances) for frame in frames)}
+    if not frames:  # SLEAP can't export nothing, but it can export an empty frame
         labels.append(sleap_io.LabeledFrame(video=labels.videos[0], frame_idx=0))
-    sleap_io.save_analysis_h5(labels, str(h5), video=0, labels_path=results[0].as_posix())
-    # Frames without animals are shown too, or the video would jump.
-    sleap_io.render_video(
-        labels, mp4, include_unlabeled=item["all_frames"] or None, show_progress=False
-    )
+    if h5 in made:
+        _report(item, State.RUNNING, step="Exporting")
+        sleap_io.save_analysis_h5(labels, str(h5), video=0, labels_path=results[0].as_posix())
+    if mp4 in made:
+        _report(item, State.RUNNING, step="Making the video")
+        # Frames without animals are shown too, or the video would jump.
+        sleap_io.render_video(
+            labels, mp4, include_unlabeled=item["all_frames"] or None, show_progress=False
+        )
 
     for path in results:
         if path.exists():
@@ -66,7 +76,11 @@ def run_video(item: dict[str, Any]) -> None:
                 pass
     # The .slp last: it says where the results come from.
     for new, old in reversed(list(zip(temporary, results, strict=True))):
-        os.replace(new, old)
+        if new in made:
+            os.replace(new, old)
+        else:  # an old one would pass as a result of this run
+            old.unlink(missing_ok=True)
+    return found
 
 
 def _load_model_once() -> None:
@@ -97,9 +111,9 @@ def _stop_with_autosleap(pipe: int) -> None:
     os._exit(1)
 
 
-def _report(item: dict[str, Any], state: State, reason: str = "") -> None:
-    report = {"video": item["video"], "state": state, "reason": reason}
-    print(f"{item['video']}: {state} {reason}".rstrip(), flush=True)
+def _report(item: dict[str, Any], state: State, reason: str = "", **more: Any) -> None:
+    report = {"video": item["video"], "state": state, "reason": reason} | more
+    print(f"{item['video']}: {more.get('step') or state} {reason}".rstrip(), flush=True)
     print(json.dumps({"autosleap": report}), flush=True)
 
 

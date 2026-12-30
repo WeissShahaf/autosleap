@@ -240,6 +240,7 @@ def _follow(job: Job, log) -> int:
             message = _message(line)
             if "autosleap" in message:
                 job.results.append(message["autosleap"])
+                job.progress = None  # it was about the video or step before this one
                 continue
             if "n_processed" in message:
                 job.progress = Progress(

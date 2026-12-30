@@ -334,3 +334,49 @@ def test_switch_that_is_off_reaches_sleap_if_it_has_an_off_flag():
     # Without --ensure_rgb or --no-ensure_rgb, SLEAP takes the setting from the model.
     assert predict_arguments({"ensure_rgb": False}) == ["--no-ensure_rgb"]
     assert predict_arguments({"tracking": False}) == []
+
+
+def test_makes_only_the_files_that_were_chosen(
+    library: Library, videos: Path, runner: JobRunner
+) -> None:
+    flies = [library.get("flies")]
+    finish(start(plan([videos / FLIES], flies, FRAMES), library, runner))
+    slp, h5, mp4 = plan([videos / FLIES], flies, FRAMES)[0].results
+    before = mp4.stat().st_mtime_ns
+
+    tasks = plan([videos / FLIES], flies, FRAMES, exports=[".mp4"])
+    finish(start(tasks, library, runner, replace=True))
+
+    assert tasks[0].outcome == (State.FINISHED, "")
+    # The old .h5 would pass as a result of the new run.
+    assert slp.exists() and mp4.stat().st_mtime_ns > before and not h5.exists()
+
+
+def test_failed_run_keeps_old_files_that_were_not_chosen(
+    library: Library, videos: Path, runner: JobRunner
+) -> None:
+    flies = [library.get("flies")]
+    finish(start(plan([videos / FLIES], flies, FRAMES), library, runner))
+    cut_short(videos / FLIES)
+
+    tasks = plan([videos / FLIES], flies, FRAMES, exports=[])
+    finish(start(tasks, library, runner, replace=True))
+
+    assert tasks[0].outcome[0] is State.FAILED
+    assert all(path.exists() for path in tasks[0].results)
+
+
+def test_says_what_it_is_doing_and_how_much_it_found(
+    library: Library, videos: Path, runner: JobRunner
+) -> None:
+    tasks = plan([videos / FLIES], [library.get("flies")], FRAMES)
+    assert tasks[0].report == {}
+
+    jobs = start(tasks, library, runner)
+    finish(jobs)
+
+    steps = [item["step"] for item in jobs[0].results if "step" in item]
+    assert steps == ["Exporting", "Making the video"]
+    saved = points(tasks[0].results[0])
+    assert (tasks[0].report["frames"], tasks[0].report["detections"]) == (8, len(saved))
+    assert len(saved) > 0
