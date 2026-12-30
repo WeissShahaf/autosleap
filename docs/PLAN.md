@@ -1,6 +1,6 @@
 # AutoSLEAP upgrade plan, version 5
 
-> **Status: the mock-up (Step 1) was approved on 27.12.2026, with NiceGUI as the front-end. Step 2 (uv project) is done, and its tests pass on Windows, Linux and macOS 27. Step 3 (commands and job runner) is done. The code for Step 4 is written: the model library, which keeps its own copy of each model, the converter, the batch and `autosleap run`.** The approved design is in [design/](design/README.md). Test notes from before the approval: [PLAN_NOTES.md](PLAN_NOTES.md)
+> **Status: the mock-up (Step 1) was approved on 27.12.2026, with NiceGUI as the front-end. Step 2 (uv project) is done, and its tests pass on Windows, Linux and macOS 27. Step 3 (commands and job runner) is done. Step 4 is done: the model library, which keeps its own copy of each model, the converter, the batch and `autosleap run`. The code for Step 5 is written: the window with its four pages. Step 6 has not started.** The approved design is in [design/](design/README.md). Test notes from before the approval: [PLAN_NOTES.md](PLAN_NOTES.md)
 
 **Approving this accepts the keep, improve and drop list, which ends Step 0. I then make the mock-up (Step 1) and stop for your approval before writing any app code.**
 
@@ -138,6 +138,11 @@ GPU and version details sit in the page header. It uses only real command names,
 **4. Model library and batch.** The library, converter and one-load-per-batch process, using SLEAP's own `sleap_nn.load_models`. A batch is predict, export and render for each video and model. `autosleap run` does the same without the front-end. Fixes bugs 3, 5, 6 and 8.
 
 **5. Front-end.** The four pages in NiceGUI, matching the approved mock-up. Anything that can overwrite or delete a file asks first. Fixes bug 1, and the window's side of 6 and 7.
+
+Decided on 30.12.2026:
+- `label` opens outside the job queue, so it doesn't hold up a batch, and it stays open when AutoSLEAP quits.
+- A command from Tools without an output asks for a folder each time.
+- There is no command for adding models, because the Models page does it.
 
 **6. Documentation.** A short README with install steps for Windows and Mac, and screenshots from your real data.
 

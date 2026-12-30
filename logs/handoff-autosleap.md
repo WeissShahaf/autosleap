@@ -75,9 +75,11 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Empty model list; the four old models are not carried over | "start with a clean slate on models" |
 | macOS means Apple Silicon only | "Apple Silicon" |
 | The model library keeps its own copy of each model | "Start Step 4, copy the models, and push to update_dev" (29.12.2026, 09:55 UTC) |
+| Step 5 started | "Do all that" (30.12.2026, 10:15 UTC), the answer to "Shall I start Step 5, the window?" |
+| `sleap label` runs outside the job queue. Tools asks for a folder each time if no output is given. No command for adding models | Claude's suggestions. By the project assistant's account, "Do all that" accepted them too |
 | "Ponytail" means https://github.com/DietrichGebert/ponytail, rules followed but not installed | Claude's reading, stated in the approved plan |
 
-**Claude's proposals, not confirmed by the user:** one model load per batch, one job at a time, Python 3.13.
+**Claude's proposals, not confirmed by the user:** one model load per batch, one job at a time, Python 3.13. Adding, converting and comparing models run beside the job queue, so they don't wait for a long batch.
 
 ## 7. Changed / rejected
 - CSV list of models → model library with one entry per model, holding both folders of a top-down model
@@ -166,7 +168,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 ## 9. People, terms & names
 - **People:** the user: repo owner and only decision maker.
 - **Terms & nicknames:** Ponytail = a rule set for writing only the code a task needs; top-down model = two folders, one centroid and one centered-instance; "cache models" = how the app stores and reuses models.
-- **Names in use:** results are `video.model.slp`, `.h5` and `.mp4` in a `tracked` folder beside the video; pages are Batch, Models, Tools and Jobs; planned command is `autosleap run`; package folder `src/autosleap/`.
+- **Names in use:** results are `video.model.slp`, `.h5` and `.mp4` in a `tracked` folder beside the video; pages are Batch, Models, Tools and Jobs; commands are `autosleap` for the window and `autosleap run`; package folder `src/autosleap/`.
 
 ## 10. Work state
 | Item | Status | Version / location | Notes |
@@ -192,7 +194,20 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 4, model library | Written | `src/autosleap/library.py`, `tests/test_library.py` | One folder per model with a `model.json`. SLEAP publishes no old model that isn't UNet, so that test uses a UNet sample with changed settings |
 | Step 4, converter | Written | `src/autosleap/convert.py`, `tests/test_convert.py` | 160 tests in all passed on the Windows PC on 29.12.2026 |
 | Step 4, batch and `autosleap run` | Written | `src/autosleap/batch.py`, `worker.py`, `cli.py`, `tests/test_batch.py`, `tests/test_cli.py` | Bugs 3, 5, 6 and 8 have tests that fail when the bug is put back. Progress stands still while a video is exported and rendered |
-| Steps 5 and 6 | Not started | `docs/PLAN.md` | Front-end; documentation |
+| Step 5, part A: Batch and Jobs | Done, not pushed | `window.py`, `session.py`, `look.py`, `batch_page.py`, `jobs_page.py`, commit `731a260` | 224 tests passed on the Windows PC. GPU batch, reload, cancel, a damaged video, quitting and dark mode tried in the browser |
+| Step 5, part B: Models | Done, not pushed | `models_page.py`, `add_model.py`, commits `b4bf648` and `3956193` | 229 tests passed on the Windows PC |
+| Step 5, part C: Tools | Done, not pushed | `tools.py`, `form.py`, `tools_page.py`, `guard.py`, commit `c253287` | TESTS_C |
+| Step 5, Ponytail review | Done | | Forms are built from `commands.py`, so no command has a page of its own. The special cases are in `tools.py` |
+| Step 6 | Not started | `docs/PLAN.md` | Documentation with screenshots of real data. The README already explains the window |
+
+**The window**
+- `autosleap` without arguments opens it. It listens on `127.0.0.1` only. Every request and the websocket need a random key, and the Host and Origin are checked.
+- One `Session` holds the state, and all tabs show it. `runner` does the batch and Tools, `helper` does the work on models.
+- `guard.py` starts every SLEAP command from Tools. Its input ends when AutoSLEAP does, also if AutoSLEAP is killed, and then it stops the command and what that started. The batch worker does the same. `sleap label` is the exception and stays open.
+- What is typed in Tools is kept in memory only, because it can hold passwords.
+- `config` can write two files for a top-down model, although the window names one. Both names are checked before anything is replaced.
+- Differences from the mock-up: system font; a Paste a path button; a shared log and Cancel for a whole batch; a Starting state; a converted model is an entry of its own and comparing is a button; one fingerprint per model; Remove, default options and the library folder on Models; File and Folder buttons in the fields; the leftover options of `predict` moved from Tracking to better groups.
+- Not checked: the window on Linux and Mac, the terminal for `config` on Linux and Mac, network drives, and TensorRT.
 
 **Mock-up details**
 - "Start here" is the whole clickable app. The other seven frames are fixed views of it: Batch finished, Models empty, Models, Tools trim, Tools predict, Jobs, Batch in dark mode.
@@ -238,13 +253,11 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** Step 4 is reported. Wait for the user before Step 5.
-2. Steps 5 and 6 as in `docs/PLAN.md`, one at a time, each ending the same way.
+1. **Next action:** push the Step 5 commits to `update_dev` when the user says so, then check the tests on GitHub on all three systems.
+2. Wait for the user before Step 6.
 
-## 12. Open questions ⚠️
-- `sleap label` opens a window and would hold up the job queue until it is closed. Should it run outside the queue? Needed by Step 5.
-- Commands without an output path, such as `train`, can write into the folder they run in. That is now AutoSLEAP's data folder unless the job names another. Which folder should the app use? Needed by Step 5.
-- Until the window is there, a model can only be added with Python (see `README.md`). Should `autosleap` get a command for it?
+## 12. Open questions
+- May the Step 5 commits be pushed to `update_dev`? Asked on 30.12.2026, no answer yet.
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist

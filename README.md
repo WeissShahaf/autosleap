@@ -2,11 +2,13 @@
 
 Run [SLEAP](https://sleap.ai) pose-tracking models over many videos.
 
-**There is no AutoSLEAP window yet.** The app is being rebuilt on this branch. What works today is the command line: you type a command, and AutoSLEAP runs your models on your videos. This page shows how to set it up and use it.
+You choose videos and models in a window in your browser, press Run, and get the results for each video. The same runs work from the command line. This page shows how to set it up and use it.
 
 - [Set up](#set-up)
 - [Quick start](#quick-start)
-- [Use](#use): [models](#models), [old models](#old-models), [run videos](#run-videos), [results](#results), [other SLEAP commands](#other-sleap-commands)
+- [The window](#the-window)
+- [Results](#results)
+- [Command line](#command-line): [models](#models), [old models](#old-models), [run videos](#run-videos), [other SLEAP commands](#other-sleap-commands)
 - [If something goes wrong](#if-something-goes-wrong)
 - [About this project](#about-this-project)
 
@@ -97,34 +99,56 @@ uv sync --extra cuda130
 
 You need a trained SLEAP model and a video.
 
-**1. Start Python:**
+**1. Open AutoSLEAP:**
 
 ```
-uv run --no-sync python
+uv run --no-sync autosleap
 ```
 
-**2. Add your model.** Change the folder and the name `fly`, and paste this. A top-down model needs two folders, see [Models](#models).
+It opens in your browser. Everything stays on your computer.
 
-```python
-from pathlib import Path
-from autosleap.library import Library
+**2. Add your model.** On the page **Models**, press **Add a model** and choose the folder of your model. A top-down model needs two folders.
 
-Library().add([Path(r"path/to/model_folder")], "fly")
-exit()
-```
+**3. Run a video.** On the page **Batch**, add your video, tick the model and press **Run**.
 
-**3. Run a video:**
+**4. Look at the results.** They are in a new folder called `tracked`, beside your video: `video.fly.slp`, `video.fly.h5` and `video.fly.mp4`, if your model is called `fly`.
 
-```
-uv run --no-sync autosleap run "path/to/video.mp4" -m fly
-```
+## The window
 
-**4. Look at the results.** They are in a new folder called `tracked`, beside your video: `video.fly.slp`, `video.fly.h5` and `video.fly.mp4`.
+| Page | What it is for |
+|---|---|
+| **Batch** | Run your models on many videos, and see what became of each one |
+| **Models** | Add, convert, compare and remove models, and set their usual options |
+| **Tools** | Every command of SLEAP, with all its options, such as `trim`, `render` and `train` |
+| **Jobs** | What is running, waiting and done, with the log of each job |
 
-## Use
+**Good to know**
 
-Put paths that contain spaces in quotes.
+- **Closing the browser tab stops nothing.** Run `uv run --no-sync autosleap` again to get the page back. A second window doesn't start a second AutoSLEAP.
+- **To quit,** press Ctrl+C in the window where you started AutoSLEAP. This also stops what is running. Finished results stay.
+- **One job runs at a time.** The others wait. If one fails, the rest carry on. Adding and converting models doesn't wait.
+- **Nothing is replaced without asking.** If results exist, you choose to keep or replace them.
+- **Your last videos, models and options are remembered.** `autosleap run` uses the same ones.
+- **Tools asks for a folder** if you don't say where the result should go.
+- **`label` opens SLEAP's own window.** It doesn't wait for other jobs, and it stays open when you quit AutoSLEAP.
+- **`config` runs in automatic mode,** or asks its questions in a terminal.
+- **Passwords and access keys** that you type in Tools are hidden in the log, and are forgotten when you quit.
 
+## Results
+
+| File | What it is for |
+|---|---|
+| `video.model.slp` | The predictions. Open it in SLEAP to look at them or correct them |
+| `video.model.h5` | The points as numbers, for analysis in Python, MATLAB or other programs |
+| `video.model.mp4` | The video with the points drawn on it, at the original speed |
+
+If a folder has two videos that differ only in type, such as `a.mp4` and `a.avi`, the type is part of the name: `a.avi.model.slp`.
+
+The logs are in the folder `logs`, beside the `models` folder from the table under [Models](#models).
+
+## Command line
+
+You can do the same without the window, for example in a script. Put paths that contain spaces in quotes.
 ### Models
 
 AutoSLEAP keeps its own copy of each model in a library. Your original files are never changed, and you can move them afterwards.
@@ -227,24 +251,11 @@ To see all options, run `uv run --no-sync sleap predict --help`. AutoSLEAP sets 
 - **Existing results are never replaced without asking.** The run stops and tells you. Then add `--skip` to keep them, or `--replace` to make new ones. Put this before the two dashes. Old results stay until the new ones are complete.
 - **One bad video doesn't stop the others.** You see `finished`, `skipped` or `failed` with the reason for each video.
 - **To stop,** press Ctrl+C. Results that are finished stay.
-
-### Results
-
-| File | What it is for |
-|---|---|
-| `video.model.slp` | The predictions. Open it in SLEAP to look at them or correct them |
-| `video.model.h5` | The points as numbers, for analysis in Python, MATLAB or other programs |
-| `video.model.mp4` | The video with the points drawn on it, at the original speed |
-
-If a folder has two videos that differ only in type, such as `a.mp4` and `a.avi`, the type is part of the name: `a.avi.model.slp`.
-
-At the end of a run, AutoSLEAP prints where the log is. The logs are in the folder `logs`, beside the `models` folder from the table above.
-
-For scripts, the exit code is 0 if everything worked, 1 if a video failed, 2 if there is something to correct first, and 130 if you stopped it.
+- **For scripts:** the exit code is 0 if everything worked, 1 if a video failed, 2 if there is something to correct first, and 130 if you stopped it.
 
 ### Other SLEAP commands
 
-The installation includes the current SLEAP tools. Put `uv run --no-sync` before each one:
+The page Tools has all of these. To type them instead, put `uv run --no-sync` before each one:
 
 | Command | What it does |
 |---|---|
@@ -258,6 +269,7 @@ The installation includes the current SLEAP tools. Put `uv run --no-sync` before
 | What you see | What to do |
 |---|---|
 | `uv` is not found | Close the window and open a new one |
+| `Open AutoSLEAP with the autosleap command, not with this address.` | Run `uv run --no-sync autosleap` again and use the page that it opens |
 | `sleap doctor` doesn't show CUDA in the `PyTorch` line | Run your install line from [step 3](#3-install) again, with the `--extra` |
 | `Add --skip to keep these results, or --replace to make new ones` | Results exist already. Add one of the two |
 | `This is a centered_instance model. Add its centroid model too.` | A top-down model needs both folders, see [Models](#models) |
@@ -271,10 +283,10 @@ If the reason isn't clear, open the log that AutoSLEAP names at the end.
 
 ## About this project
 
-**Tested on:** the tests of the current version pass on Windows, Linux and macOS 27 on Apple Silicon. The tests use the processor only. Of the graphics cards, only an NVIDIA GPU on Windows has been tried, not yet the GPU of a Mac.
+**Tested on:** the command line passes its tests on Windows, Linux and macOS 27 on Apple Silicon. The window has been tried on Windows only so far. Of the graphics cards, only an NVIDIA GPU on Windows has been tried, not yet the GPU of a Mac.
 
 - [Plan](docs/PLAN.md): what is done and what comes next
-- [Approved design](docs/design/README.md): how the app will look
+- [Approved design](docs/design/README.md): how the app looks
 - [Old app](legacy/README.md): the version for SLEAP 1.3.3
 
 To run the tests (the first time downloads 28 MB of SLEAP's sample models and videos):
