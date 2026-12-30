@@ -328,3 +328,9 @@ def is_running(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_switch_that_is_off_reaches_sleap_if_it_has_an_off_flag():
+    # Without --ensure_rgb or --no-ensure_rgb, SLEAP takes the setting from the model.
+    assert predict_arguments({"ensure_rgb": False}) == ["--no-ensure_rgb"]
+    assert predict_arguments({"tracking": False}) == []
