@@ -103,6 +103,7 @@ def test_convert_and_compare(sleap_samples: Path, data: Path, tmp_path: Path) ->
             await user.should_see("Bottom-up model found, with keypoints A and B.", retries=40)
             user.find(marker="model name").type("old")
             user.find("Save model").click()
+            await user.should_see("Adding the model, this can take a minute", retries=20)
             await user.should_see("Ready to use. Old UNet format", retries=1200)
             user.find("Convert to the new format").click()
             await user.should_see("Converting, this can take a minute", retries=20)

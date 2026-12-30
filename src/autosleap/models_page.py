@@ -8,10 +8,10 @@ from pathlib import Path
 
 from nicegui import run, ui
 
+from autosleap.add_model import AddForm
 from autosleap.batch import RESERVED, BatchError, predict_arguments
-from autosleap.chooser import choose
 from autosleap.cli import read_options
-from autosleap.library import Format, Model, Part, check_parts, fingerprint, read_part
+from autosleap.library import Format, Model
 from autosleap.look import (
     REFRESH,
     TYPES,
@@ -28,7 +28,6 @@ from autosleap.look import (
 from autosleap.session import Session
 
 FRAMES_COMPARED = 20
-HALVES = frozenset({"centroid", "centered_instance", "multi_class_topdown"})
 
 
 class ModelsPage:
@@ -38,8 +37,7 @@ class ModelsPage:
         self.session = session
         self.client = ui.context.client
         self.name = ""  # of the model that is shown
-        self.adding = False
-        self.found: list[Part] = []  # the folders that were chosen for a new model
+        self.adding: AddForm | None = None
         self.drawn = self.state()
         with frame(session, "Models"):
             self.content()
@@ -81,6 +79,8 @@ class ModelsPage:
             )
             if models and not self.adding:
                 button("Add a model", self.start_adding, main=True)
+        if self.session.model_work == "Adding":
+            ui.label("Adding the model, this can take a minute").classes("as-strong mb-4")
         if not self.session.models_read:
             ui.label("Reading the library").classes("as-mut")
         elif not models and not self.adding:
@@ -95,7 +95,7 @@ class ModelsPage:
                 panel = ui.column().classes("as-panel p-6")
                 with panel.style("flex:999 1 560px;min-width:0;gap:20px"):
                     if self.adding:
-                        self.add_form()
+                        self.adding.show()
                     else:
                         self.detail(self.current())
         self.place()
@@ -128,7 +128,7 @@ class ModelsPage:
             state.style(f"white-space:nowrap;color:var(--{'warn' if model.problem else 'ink'})")
 
         def pick() -> None:
-            self.name, self.adding = model.name, False
+            self.name, self.adding = model.name, None
             self.content.refresh()
 
         press.on("click", pick)
@@ -335,121 +335,12 @@ class ModelsPage:
 
     def start_adding(self) -> None:
         """Show the form for a new model."""
-        self.adding, self.found = True, []
+        self.adding = AddForm(self)
         self.content.refresh()
 
     def stop_adding(self) -> None:
         """Back to the list."""
-        self.adding = False
-        self.content.refresh()
-
-    def add_form(self) -> None:
-        """Choose one folder, or two for a top-down model, and give it a name."""
-        half = len(self.found) == 1 and self.found[0].type in HALVES
-        with ui.column().classes("gap-0"):
-            ui.label("Add a model").style("font-size:22px;font-weight:600")
-            ui.label(
-                "Now choose the other half of this top-down model."
-                if half
-                else "Choose a model folder. A top-down model has two."
-            ).classes("as-mut")
-        if self.found:
-            with (
-                ui.column()
-                .classes("w-full gap-0")
-                .style("border:1px solid var(--line);border-radius:6px")
-            ):
-                for part in self.found:
-                    with ui.row().classes("w-full justify-between gap-3 px-3.5 py-3"):
-                        with ui.label(part.folder.name).classes("as-mono"):
-                            ui.tooltip(str(part.folder))
-                        ui.label(TYPES.get(part.type, part.type)).classes("as-small")
-        with ui.row().classes("gap-2.5"):
-            button("Choose a folder", self.browse)
-            button("Paste a path", self.paste)
-        message, ready = self.verdict()
-        if message:
-            text = ui.label(message).props("role=status").classes("as-wrap")
-            text.style(f"font-weight:500;color:var(--{'ink' if ready or half else 'warn'})")
-        if ready:
-            self.name_form()
-        else:
-            button("Cancel", self.stop_adding)
-
-    def name_form(self) -> None:
-        """The last step of adding a model."""
-        duplicates = ui.label().classes("as-wrap").style("font-weight:500")
-        parts = check_parts([part.folder for part in self.found])[0]
-
-        async def look_for_same() -> None:
-            mark = await run.io_bound(fingerprint, parts)
-            same = [model.name for model in self.session.models if model.fingerprint == mark]
-            if same:
-                duplicates.set_text(f"The library already has this model, as {', '.join(same)}.")
-
-        ui.timer(0, look_for_same, once=True)
-        with ui.column().classes("w-full gap-1.5"):
-            ui.label("Name")
-            name = ui.input().props("outlined dense aria-label=Name").classes("w-full")
-            name.mark("model name")
-        ui.label(
-            "Opening a model file can run code that is hidden in it. "
-            "Add only models from people you trust."
-        ).classes("as-mut")
-
-        async def save() -> None:
-            folders = [str(part.folder) for part in self.found]
-            title = (name.value or "").strip()
-            self.adding = False
-            if await self.work("Adding", "add", folders=folders, name=title):
-                self.name = title
-            else:
-                self.adding = True
-            self.content.refresh()
-
-        with ui.row().classes("gap-2.5"):
-            button("Cancel", self.stop_adding)
-            press = button("Save model", save, main=True)
-            press.bind_enabled_from(name, "value", lambda text: bool((text or "").strip()))
-
-    def verdict(self) -> tuple[str, bool]:
-        """What was found in the chosen folders, and whether it can be saved."""
-        if not self.found:
-            return "", False
-        names = _in_words(self.found[-1].keypoints)
-        kind = TYPES.get(self.found[0].type, self.found[0].type)
-        if len(self.found) == 1 and self.found[0].type in HALVES:
-            return f"This is the {kind.lower()} half, with keypoints {names}.", False
-        try:
-            check_parts([part.folder for part in self.found])
-        except WRONG as error:
-            return why(error), False
-        text = f"{kind} model found, with keypoints {names}."
-        if len(self.found) == 2:
-            text = f"Both halves found, and their keypoints match: {names}."
-        if any(part.format is Format.OLD_OTHER for part in self.found):
-            text += " SLEAP can't run it, because it is an old model that doesn't use UNet."
-        return text, True
-
-    async def browse(self) -> None:
-        """Choose a folder in the computer's own window."""
-        last = str(self.found[-1].folder.parent) if self.found else ""
-        try:
-            for path in await run.io_bound(choose, "folder", last):
-                await self.take(Path(path))
-        except WRONG as error:
-            tell(self.client, why(error))
-
-    def paste(self) -> None:
-        """Type or paste the path of a model folder."""
-        ask_path("Path of the model folder", "Use this folder", self.take)
-
-    async def take(self, path: Path) -> None:
-        """Look at a folder. It joins the half that is waiting for it, or starts anew."""
-        part = await run.io_bound(read_part, path)
-        waits = len(self.found) == 1 and self.found[0].type in HALVES
-        other = waits and self.found[0].folder != part.folder
-        self.found = [*self.found, part] if other else [part]
+        self.adding = None
         self.content.refresh()
 
     def place(self) -> None:
@@ -503,7 +394,3 @@ def _day(added: str) -> str:
         return datetime.fromisoformat(added).astimezone().strftime("%d.%m.%Y")
     except ValueError:
         return added
-
-
-def _in_words(names: tuple[str, ...]) -> str:
-    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
