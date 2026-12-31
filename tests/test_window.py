@@ -14,7 +14,6 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 from autosleap.cli import main
-from autosleap.window import GO_ON, _open_when_ready
 
 START = "import sys; from autosleap.window import open_window; sys.exit(open_window(show=False))"
 SOCKET = "/_nicegui_ws/socket.io/?EIO=4&transport=websocket"
@@ -119,6 +118,9 @@ def test_second_start_does_not_run_a_second_window(window):
 
 
 def test_second_start_waits_until_the_first_is_ready(tmp_path, monkeypatch):
+    # Imported here, because NiceGUI's page tests unload the package.
+    from autosleap.window import GO_ON, _open_when_ready
+
     opened = []
     monkeypatch.setattr("webbrowser.open", opened.append)
     opener = tmp_path / "open.html"
