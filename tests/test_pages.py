@@ -142,3 +142,18 @@ def test_says_what_is_wrong(data: Path) -> None:
             assert not session.busy
 
     asyncio.run(use())
+
+
+def test_a_failed_run_says_why_without_the_long_path(data: Path) -> None:
+    async def use() -> None:
+        async with opened(data) as (user, session):
+            video = data.parent / "videos" / FLIES
+            video.write_bytes(video.read_bytes()[:20_000])  # a copy that was cut off
+            session.tick_model("flies", True)
+            await user.open("/")
+            user.find("Start 1 run").click()
+            await until(lambda: session.tasks and not session.busy)
+            await user.should_see(f"Could not read {FLIES}", retries=20)
+            await user.should_not_see(f"Could not read {video}")
+
+    asyncio.run(use())

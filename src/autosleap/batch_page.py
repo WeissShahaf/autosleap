@@ -195,7 +195,7 @@ class BatchPage:
         session, task = self.session, self.session.task(video, name)
         if task:
             seen = look_of(task)
-            return seen.title, seen.sub, seen.color, seen.ring, seen.fill
+            return seen.title, _short(seen.sub, video), seen.color, seen.ring, seen.fill
         if video in session.ticked and any(model.name == name for model in session.chosen):
             return "Ready to run", "", "var(--ink)", "var(--mut)", "transparent"
         return "Not selected", "", "var(--mut)", "var(--line)", "transparent"
@@ -440,7 +440,7 @@ class BatchPage:
             title = seen.title if seen.title == "Failed" else f"{seen.title}. {seen.sub}"
             ui.label(title.removesuffix(". ")).style(f"color:{seen.color};font-weight:500")
             if seen.title == "Failed":
-                ui.label(seen.sub).classes("as-wrap")
+                ui.label(_short(seen.sub, video)).classes("as-wrap")
             self.files(self.session.task(video, name), saved)
 
     def files(self, task: Task, saved: Saved | None) -> None:
@@ -453,6 +453,11 @@ class BatchPage:
                     ui.label(size_of(size)).classes("as-small").style("white-space:nowrap")
         if task.job:
             button("Open the log", lambda: ui.navigate.to("/jobs"))
+
+
+def _short(text: str, video: Path) -> str:
+    """The text with the video's name in place of its whole path, so the reason fits."""
+    return text.replace(str(video), video.name)
 
 
 def _describe(details: Any) -> str:
