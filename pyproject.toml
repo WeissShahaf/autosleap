@@ -10,7 +10,7 @@ dependencies = [
     "nicegui==4.2.0",
     "sleap==1.6.6",
     "sleap-io==0.9.6",
-    "sleap-nn==0.3.5",
+    "sleap-nn[export]==0.3.5",
 ]
 
 [project.scripts]

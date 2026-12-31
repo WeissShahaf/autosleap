@@ -132,6 +132,7 @@ It opens in your browser. Everything stays on your computer.
 - **Tools asks for a folder** if you don't say where the result should go.
 - **`label` opens SLEAP's own window.** It doesn't wait for other jobs, and it stays open when you quit AutoSLEAP.
 - **`config` runs in automatic mode,** or asks its questions in a terminal.
+- **`export-model` makes an ONNX file** for use in other programs. Its points are rounded, by up to about 2 pixels in our test with a sample model, so use the normal model for analysis. Convert an old model on the page Models first.
 - **Passwords and access keys** that you type in Tools are hidden in the log, and are forgotten when you quit.
 
 ## Results
@@ -277,7 +278,7 @@ The page Tools has all of these. To type them instead, put `uv run --no-sync` be
 | `There is no model called ...` | Check the name with the line under "See your models". Capital letters matter here |
 | `... is not a SLEAP model: it has no training_config file` | Choose the folder that contains the files listed under [Models](#models) |
 | `Could not read ... it reports no frames` | The video is damaged or not complete. Copy it again |
-| `Module onnx is not installed!` | The command `export-model` can't run yet, because this package is not part of the installation |
+| `Module onnx is not installed!` | Run your install line from [step 3](#3-install) again |
 | `Choose at least one video and one model` | On the first run, give both |
 
 If the reason isn't clear, open the log that AutoSLEAP names at the end.

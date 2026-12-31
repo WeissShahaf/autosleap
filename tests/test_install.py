@@ -54,3 +54,30 @@ def test_old_unet_model_predicts(sleap_samples: Path, tmp_path: Path) -> None:
     }
     for index, value in expected.items():
         np.testing.assert_allclose(points[index], value, atol=0.5)
+
+
+def test_exported_model_finds_the_same(sleap_samples: Path, tmp_path: Path) -> None:
+    video = sleap_samples / "datasets" / "centered_pair_small.mp4"
+    parts = ("minimal_instance_centroid", "minimal_instance_centered_instance")
+    models = [str(sleap_samples / "model_ckpts" / part) for part in parts]
+    exported = str(tmp_path / "fly.export")
+    run_tool("sleap", "export-model", *models, "--output", exported)
+
+    found = []
+    for name, given in (("normal", models), ("exported", [exported])):
+        output = tmp_path / f"{name}.slp"
+        run_tool(
+            "sleap",
+            "predict",
+            "--data_path", str(video),
+            *(argument for path in given for argument in ("--model_paths", path)),
+            "--output_path", str(output),
+            "--frames", "0-4",
+            "--device", "cpu",
+        )  # fmt: skip
+        labels = sleap_io.load_slp(output, open_videos=False)
+        found.append([sorted(i.numpy().tolist() for i in frame.instances) for frame in labels])
+
+    assert np.shape(found[0])[:2] == (5, 2)  # two flies in each frame
+    # An exported model rounds points to its grid, which is 2 pixels here.
+    np.testing.assert_allclose(found[1], found[0], atol=3)
