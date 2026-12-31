@@ -156,14 +156,10 @@ def replaced(
     return list(found)
 
 
-def may_replace(command: Command, values: Mapping[str, Any]) -> dict[str, Any]:
-    """The values after a yes to replacing files. Some commands have to be told."""
-    can_be_told = any(field.name == "overwrite" for field in command.fields)
-    return dict(values) | ({"overwrite": True} if can_be_told else {})
-
-
-def make_job(command: Command, values: Mapping[str, Any]) -> Job:
-    """The job for these values. Ask about `replaced` files before this."""
+def make_job(command: Command, values: Mapping[str, Any], agreed: bool = False) -> Job:
+    """The job for these values. `agreed` is the yes to replacing the `replaced` files."""
+    if agreed and any(field.name == "overwrite" for field in command.fields):
+        values = dict(values) | {"overwrite": True}
     writes = written(command, values)
     # SLEAP adds the ending itself if there is none, except for the folder that `split` makes.
     checked = command.name in EXACT and writes and (command.name == "split" or writes[0].suffix)
@@ -172,6 +168,7 @@ def make_job(command: Command, values: Mapping[str, Any]) -> Job:
         command.arguments(values),
         outputs=writes[:1] if checked else [],
         writes=writes,
+        fresh=[] if agreed else writes,
         secrets=command.secrets(values),
         folder=folder,  # paths inside a settings file can be relative
     )

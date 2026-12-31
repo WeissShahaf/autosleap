@@ -140,7 +140,7 @@ class JobsPage:
             dot(entry.look.ring, entry.look.fill)
             with ui.column().classes("gap-0").style("flex:1;min-width:0"):
                 ui.label(entry.title).classes("as-wrap").style("font-weight:500")
-                ui.label(entry.sub).classes("as-mut as-wrap").style("font-size:14px")
+                ui.label(entry.sub).classes("as-mut as-wrap as-clamp").style("font-size:14px")
             title = ui.label(entry.look.title)
             title.style(f"color:{entry.look.color};font-weight:500;font-size:14px")
 

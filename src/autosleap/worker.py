@@ -49,6 +49,7 @@ def run_video(item: dict[str, Any]) -> dict[str, int]:
     from sleap.cli import cli
 
     results = [Path(path) for path in item["results"]]
+    _keep_unasked(item, results)
     temporary = [Path(item["temporary"]) / path.name for path in results]
     temporary[0].parent.mkdir(parents=True, exist_ok=True)
     slp, h5, mp4 = temporary
@@ -71,6 +72,7 @@ def run_video(item: dict[str, Any]) -> dict[str, int]:
             labels, mp4, include_unlabeled=item["all_frames"] or None, show_progress=False
         )
 
+    _keep_unasked(item, results)
     for path in results:
         if path.exists():
             with path.open("r+b"):  # fails now, before anything is replaced, if it is in use
@@ -82,6 +84,16 @@ def run_video(item: dict[str, Any]) -> dict[str, int]:
         else:  # an old one would pass as a result of this run
             old.unlink(missing_ok=True)
     return found
+
+
+def _keep_unasked(item: dict[str, Any], results: list[Path]) -> None:
+    """Stop if there are results now that weren't there when the person pressed Start."""
+    new = [path.name for path in results if path.exists()]
+    if new and not item["replace"]:
+        raise FileExistsError(
+            f"{', '.join(new)} was made after this run was started. "
+            "Start again to choose whether to replace it."
+        )
 
 
 def _load_model_once() -> None:

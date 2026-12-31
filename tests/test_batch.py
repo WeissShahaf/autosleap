@@ -113,6 +113,23 @@ def test_all_three_files_and_nothing_else(
     assert record["fingerprint"] == library.get("flies").fingerprint
 
 
+def test_a_result_made_during_the_run_is_not_replaced(
+    library: Library, videos: Path, runner: JobRunner
+) -> None:
+    tasks = plan([videos / ROBOT], [library.get("flies")], FRAMES)
+    result = tasks[0].results[1]
+    result.parent.mkdir()
+    result.write_text("precious")
+
+    finish(start(tasks, library, runner))
+
+    state, reason = tasks[0].outcome
+    assert state is State.FAILED
+    assert "after this run was started" in reason
+    assert result.read_text() == "precious"
+    assert [file.name for file in result.parent.iterdir()] == [result.name]
+
+
 def test_video_without_animals_gives_results_too(
     library: Library, videos: Path, runner: JobRunner
 ) -> None:

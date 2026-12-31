@@ -103,8 +103,23 @@ def test_a_file_that_a_waiting_job_makes_counts_as_there(tmp_path: Path) -> None
         assert tools.replaced(COMMANDS[command], chosen) == []
         job = tools.make_job(COMMANDS[command], chosen)
         assert tools.replaced(COMMANDS[command], chosen, set(job.writes)) == list(job.writes)
-        agreed = COMMANDS[command].arguments(tools.may_replace(COMMANDS[command], chosen))
-        assert ("--overwrite" in agreed) == (command == "reencode")
+        agreed = tools.make_job(COMMANDS[command], chosen, agreed=True)
+        assert ("--overwrite" in agreed.arguments) == (command == "reencode")
+
+
+def test_a_file_made_while_the_job_waited_is_not_replaced(tmp_path: Path) -> None:
+    result = tmp_path / "fly.trim.mp4"
+    values = {"input_opt": str(tmp_path / "fly.mp4"), "output_path": str(result)}
+    job = tools.make_job(COMMANDS["trim"], values)
+    agreed = tools.make_job(COMMANDS["trim"], values, agreed=True)
+    result.write_text("precious")
+    runner = JobRunner(tmp_path / "data")
+    runner.add(job)
+    assert job.ended.wait(60)
+    runner.close()
+    assert (job.state, agreed.fresh) == (State.FAILED, [])
+    assert "was made after you pressed Run" in job.reason
+    assert result.read_text() == "precious"
 
 
 def test_settings_file_goes_into_a_new_folder(sleap_samples: Path, tmp_path: Path) -> None:

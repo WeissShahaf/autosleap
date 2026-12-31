@@ -61,6 +61,7 @@ class Job:
     arguments: Sequence[str]
     outputs: Sequence[Path] = ()  # files or folders that must exist afterwards
     writes: Sequence[Path] = ()  # everything it was asked to write, whether it does or not
+    fresh: Sequence[Path] = ()  # must not exist when it starts, or something would be lost
     secrets: Sequence[str] = ()
     folder: Path | None = None  # where the command runs, by default AutoSLEAP's data folder
     # One line for AutoSLEAP's own worker. A SLEAP command gets no input.
@@ -148,6 +149,10 @@ class JobRunner:
         program = shutil.which(job.arguments[0], path=str(Path(sys.executable).parent))
         if not program:
             return self._end(job, State.FAILED, f"{job.arguments[0]} is not installed")
+        for path in job.fresh:
+            if path.is_file() or (path.is_dir() and any(path.iterdir())):
+                reason = f"{path} was made after you pressed Run. Run it again to replace it."
+                return self._end(job, State.FAILED, reason)
         folder = (job.folder or self.data).absolute()
         outputs = [Path(path).absolute() for path in job.outputs]
         for needed in (

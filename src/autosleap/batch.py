@@ -176,6 +176,7 @@ def _add_job(tasks: Sequence[Task], library: Library, runner: JobRunner) -> Job:
                 "exports": task.exports,
                 "all_frames": not task.options.get("frames"),
                 "record": _record(task),
+                "replace": bool(task.found),  # the person was asked about these
             }
         )
     job = Job(

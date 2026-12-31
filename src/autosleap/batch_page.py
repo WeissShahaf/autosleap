@@ -26,7 +26,7 @@ from autosleap.look import (
     type_of,
     why,
 )
-from autosleap.session import Session
+from autosleap.session import Saved, Session
 
 DEVICES = {"": "Automatic", "cuda": "Graphics card", "mps": "Apple graphics", "cpu": "Processor"}
 IN_FORM = frozenset({"frames", "batch_size", "peak_threshold", "device", "tracking"})
@@ -410,11 +410,12 @@ class BatchPage:
             return ()
         task = self.session.task(*selected)
         details = self.session.details.get(selected[0])
-        poses = self.session.picture_with_poses(task) if task else None
+        saved = self.session.saved(task) if task else None
         return (
             selected,
             look_of(task) if task else None,
-            poses if poses and poses.picture else details,
+            saved.picture if saved and saved.picture.picture else details,
+            saved,
         )
 
     @ui.refreshable_method
@@ -424,7 +425,7 @@ class BatchPage:
         if not self.shown:
             ui.label("Select a circle to see more about that run.").classes("as-mut p-5")
             return
-        (video, name), seen, details = self.shown
+        (video, name), seen, details, saved = self.shown
         if details and details.picture:
             picture = ui.element("img")
             picture.props["src"], picture.props["alt"] = details.picture, "Frame from the video"
@@ -440,18 +441,16 @@ class BatchPage:
             ui.label(title.removesuffix(". ")).style(f"color:{seen.color};font-weight:500")
             if seen.title == "Failed":
                 ui.label(seen.sub).classes("as-wrap")
-            self.files(self.session.task(video, name))
+            self.files(self.session.task(video, name), saved)
 
-    def files(self, task: Task) -> None:
+    def files(self, task: Task, saved: Saved | None) -> None:
         """The results that were saved, and the log."""
-        if task.outcome[0] in (State.FINISHED, State.SKIPPED):
+        if saved:
             ui.label("Saved in tracked").classes("as-strong")
-            for path in task.results:
-                if path.exists():
-                    with ui.row().classes("w-full no-wrap justify-between gap-3"):
-                        ui.label(path.name).classes("as-mono")
-                        size = ui.label(size_of(path.stat().st_size)).classes("as-small")
-                        size.style("white-space:nowrap")
+            for name, size in saved.files:
+                with ui.row().classes("w-full no-wrap justify-between gap-3"):
+                    ui.label(name).classes("as-mono")
+                    ui.label(size_of(size)).classes("as-small").style("white-space:nowrap")
         if task.job:
             button("Open the log", lambda: ui.navigate.to("/jobs"))
 

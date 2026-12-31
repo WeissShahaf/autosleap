@@ -2,8 +2,10 @@
 
 import os
 import re
+import socket
 import subprocess
 import sys
+import threading
 import time
 
 import httpx
@@ -12,6 +14,7 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 from autosleap.cli import main
+from autosleap.window import GO_ON, _open_when_ready
 
 START = "import sys; from autosleap.window import open_window; sys.exit(open_window(show=False))"
 SOCKET = "/_nicegui_ws/socket.io/?EIO=4&transport=websocket"
@@ -113,6 +116,23 @@ def test_second_start_does_not_run_a_second_window(window):
     output, _ = second.communicate(timeout=60)
     assert second.returncode == 0
     assert "already running" in output
+
+
+def test_second_start_waits_until_the_first_is_ready(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    opener = tmp_path / "open.html"
+    with socket.socket() as first:
+        first.bind(("127.0.0.1", 0))
+        waiting = threading.Thread(target=_open_when_ready, args=[opener])
+        waiting.start()
+        time.sleep(0.5)
+        opener.write_text(GO_ON.format(url=f"http://127.0.0.1:{first.getsockname()[1]}/?key=x"))
+        time.sleep(1)
+        assert opened == []  # it doesn't answer yet
+        first.listen()
+        waiting.join(timeout=20)
+    assert opened == [opener.as_uri()]
 
 
 def test_starts_again_after_it_was_killed(tmp_path):

@@ -89,6 +89,10 @@ def test_runs_what_is_ticked_and_shows_the_video(session: Session, data: Path) -
 
     assert session.task(video, "flies").outcome == (State.FINISHED, "")
     assert [file.suffix for file in (video.parent / "tracked").iterdir()] == [".slp"]
+    task = session.task(video, "flies")
+    assert session.saved(task) is None  # looked up in another thread, a network drive can hang
+    wait(lambda: session.saved(task))
+    assert [name for name, _ in session.saved(task).files] == [task.results[0].name]
 
 
 def test_cancel_stops_every_model_of_the_batch(session: Session, data: Path) -> None:

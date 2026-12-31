@@ -28,7 +28,6 @@ from autosleap.tools import (
     asks_questions,
     in_folder,
     make_job,
-    may_replace,
     missing,
     needs_folder,
     open_apart,
@@ -207,7 +206,7 @@ class ToolsPage:
     async def run_in_terminal(self) -> None:
         """Let the command ask its questions in a terminal."""
 
-        async def launch(command: Command, values: dict[str, Any]) -> None:
+        async def launch(command: Command, values: dict[str, Any], agreed: bool = False) -> None:
             values = {key: value for key, value in values.items() if key != "auto"}
             folder = Path(str(values["slp_path"])).expanduser().absolute().parent
             await run.io_bound(open_terminal, command.arguments(values), folder)
@@ -231,7 +230,7 @@ class ToolsPage:
             except subprocess.SubprocessError:
                 tell(self.client, "The terminal didn't open.")
 
-        if not needs_folder(command, values):
+        if not await run.io_bound(needs_folder, command, values):
             await go_on(values)
             return
 
@@ -264,7 +263,7 @@ class ToolsPage:
             async def replace() -> None:
                 dialog.close()
                 try:
-                    await launch(command, may_replace(command, values))
+                    await launch(command, values, agreed=True)
                 except WRONG as error:
                     tell(self.client, why(error))
 
@@ -273,7 +272,7 @@ class ToolsPage:
                 button("Replace them", replace)
         open_once(dialog)
 
-    async def launch(self, command: Command, values: dict[str, Any]) -> None:
+    async def launch(self, command: Command, values: dict[str, Any], agreed: bool = False) -> None:
         """Add the command to the queue. SLEAP's own window has no place in it."""
         if command.name == "label":
             logs = self.session.data / "logs"
@@ -282,7 +281,7 @@ class ToolsPage:
             if reason := await run.io_bound(open_apart, command.arguments(values), logs):
                 tell(self.client, f"SLEAP didn't open: {reason}")
             return
-        job = await run.io_bound(make_job, command, values)
+        job = await run.io_bound(make_job, command, values, agreed)
         self.session.tool_jobs[command.name] = self.session.runner.add(job)
         self.show_job()
 
@@ -290,11 +289,7 @@ class ToolsPage:
         """Change the settings file for training."""
         path = Path(str(self.values.get("config") or "")).expanduser()
         try:
-            if not path.is_file():
-                raise ValueError("Choose a settings file first")
-            if path.stat().st_size > LARGEST_FILE:
-                raise ValueError(f"{path.name} is too large to change here")
-            text = await run.io_bound(path.read_text, encoding="utf-8")
+            text = await run.io_bound(_read_settings, path)
         except WRONG as error:
             tell(self.client, why(error))
             return
@@ -331,6 +326,14 @@ class ToolsPage:
                 press = button("Save", save, main=True)
             target.on_value_change(lambda: press.set_text("Save"))
         open_once(dialog)
+
+
+def _read_settings(path: Path) -> str:
+    if not path.is_file():
+        raise ValueError("Choose a settings file first")
+    if path.stat().st_size > LARGEST_FILE:
+        raise ValueError(f"{path.name} is too large to change here")
+    return path.read_text(encoding="utf-8")
 
 
 def _save_settings(path: Path, text: str) -> None:

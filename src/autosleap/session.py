@@ -35,6 +35,14 @@ class Details:
     picture: str = ""  # as a data URL
 
 
+@dataclass(frozen=True)
+class Saved:
+    """The results of a run: names and sizes, and a frame of the video with the poses."""
+
+    files: list[tuple[str, int]]
+    picture: Details
+
+
 class Session:
     """The videos, models and options that are chosen, and the batch that runs."""
 
@@ -55,7 +63,7 @@ class Session:
         self.tasks: list[Task] = []
         self.models: list[Model] = []
         self.details: dict[Path, Details] = {}
-        self.poses: dict[tuple[Path, int], Details] = {}
+        self._saved: dict[Task, Saved | None] = {}
         self.selected: tuple[Path, str] | None = None
         self.starting = False
         self.changes = 0  # goes up when a tab has to draw its lists again
@@ -220,16 +228,14 @@ class Session:
                 return task
         return None
 
-    def picture_with_poses(self, task: Task) -> Details | None:
-        """A frame of the video that a run made. None as long as there is none."""
-        result = task.results[-1]
-        if task.outcome[0] not in (State.FINISHED, State.SKIPPED) or not result.exists():
+    def saved(self, task: Task) -> Saved | None:
+        """What a run saved. None until it is looked up, because a network drive can hang."""
+        if task.outcome[0] not in (State.FINISHED, State.SKIPPED):
             return None
-        key = (result, result.stat().st_mtime_ns)
-        if key not in self.poses:
-            self.poses[key] = Details()
-            self._reader.submit(lambda: self.poses.update({key: self.read_picture(result)}))
-        return self.poses[key]
+        if task not in self._saved:
+            self._saved[task] = None
+            self._reader.submit(self._read_saved, task)
+        return self._saved[task]
 
     def read_picture(self, path: Path) -> Details:
         """What a video looks like, from the file itself."""
@@ -293,6 +299,12 @@ class Session:
     def _read_one(self, video: Path) -> None:
         self.details[video] = self.read_picture(video)
         self.changes += 1
+
+    def _read_saved(self, task: Task) -> None:
+        files = [(path.name, path.stat().st_size) for path in task.results if path.exists()]
+        movie = task.results[-1]
+        picture = self.read_picture(movie) if movie.name in dict(files) else Details()
+        self._saved[task] = Saved(files, picture)
 
     def _read_commands(self) -> None:
         self.commands = load_commands()  # slow the first time, so not when Start is pressed

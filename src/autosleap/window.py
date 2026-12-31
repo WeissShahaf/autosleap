@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 import secrets
 import socket
 import sys
@@ -73,7 +74,7 @@ def open_window(show: bool = True) -> int:
     if not lock:
         print("AutoSLEAP is already running. Opening its window.")
         if show:
-            webbrowser.open(opener.as_uri())
+            _open_when_ready(opener)
         return 0
     with lock:
         port, key = _free_port(), secrets.token_urlsafe(32)
@@ -83,7 +84,7 @@ def open_window(show: bool = True) -> int:
         print("Keep this open while you work. To quit, press Ctrl+C.", flush=True)
         if show:
             # Not the address itself: other users can see the command that starts a browser.
-            threading.Thread(target=_open_when_ready, args=[port, opener], daemon=True).start()
+            threading.Thread(target=_open_when_ready, args=[opener], daemon=True).start()
         try:
             _serve(port, key)
         finally:
@@ -157,9 +158,13 @@ def _write_private(path: Path, text: str) -> None:
         file.write(text)
 
 
-def _open_when_ready(port: int, opener: Path) -> None:
+def _open_when_ready(opener: Path) -> None:
+    """Open the window once it answers. The program that serves it can still be starting."""
     for _ in range(300):
-        with suppress(OSError), socket.create_connection((HOST, port), timeout=1):
-            webbrowser.open(opener.as_uri())
-            return
+        with suppress(OSError):
+            port = re.search(rf"{HOST}:(\d+)", opener.read_text())
+            if port:
+                with socket.create_connection((HOST, int(port[1])), timeout=1):
+                    webbrowser.open(opener.as_uri())
+                    return
         time.sleep(0.1)
