@@ -199,7 +199,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 5, part B: Models | Done, pushed 30.12.2026 | `models_page.py`, `add_model.py`, commits `b4bf648` and `3956193` | 229 tests passed on the Windows PC |
 | Step 5, part C: Tools | Done, pushed 30.12.2026 | `tools.py`, `form.py`, `tools_page.py`, `guard.py`, commits `c253287` and `db9b245` | 254 tests passed on the Windows PC on `c253287`. After the fixes in `db9b245`, 145 tests in five test files passed. Real runs of `trim`, `config`, `train`, `predict` and `download` worked. |
 | Step 5, export packages | Done, on GitHub since 31.12.2026 | `pyproject.toml`, `uv.lock`, `tests/test_install.py`, commit `6b78ddd` ("updatees", not made by Claude) | `sleap-nn[export]` adds 6 packages, about 20 MB on Windows, and changes no other version. Run the install line again on other computers |
-| Step 5, second review | Done, commits `63a2e06`, `e0e6a7e` and the one after, not pushed yet | `jobs.py`, `tools.py`, `tools_page.py`, `batch.py`, `worker.py`, `window.py`, `session.py`, `batch_page.py`, `jobs_page.py` | A result that appears after the question is no longer replaced. A second start waits until the first answers. Slow drives no longer freeze the window. A failed video shows its name, not its path. `predict`, `train`, `config` and `download` clicked through in the browser. All pages compared with the mock-up in light, dark and narrow. Full run on `63a2e06`: 261 passed, 1 skipped, 1 failed because of the order of the tests. That test is fixed, and it and one new test pass in a run of the page and window tests |
+| Step 5, second review | Done, on GitHub since 31.12.2026, commits `63a2e06`, `e0e6a7e` and `a1983bb` | `jobs.py`, `tools.py`, `tools_page.py`, `batch.py`, `worker.py`, `window.py`, `session.py`, `batch_page.py`, `jobs_page.py` | A result that appears after the question is no longer replaced. A second start waits until the first answers. Slow drives no longer freeze the window. A failed video shows its name, not its path. `predict`, `train`, `config` and `download` clicked through in the browser. All pages compared with the mock-up in light, dark and narrow. Full run on `63a2e06`: 261 passed, 1 skipped, 1 failed because of the order of the tests. That test is fixed, and it and one new test pass in a run of the page and window tests |
 | Step 5, Ponytail review | Done | | Forms are built from `commands.py`, so no command has a page of its own. The special cases are in `tools.py` |
 | Step 6 | Not started | `docs/PLAN.md` | Documentation with screenshots of real data. The README already explains the window |
 
@@ -256,11 +256,11 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** push the second review, once the user says so, and check GitHub on all three systems. Run 52781745324 on `e36e27a` passed on all three. In run 52950818537 on `6b78ddd` Windows and Linux passed, and the Mac job never got a computer.
-2. Wait for the user before Step 6.
+1. **Next action:** ask the user for a go for Step 6. Step 5 is finished: run 52971253977 on `a1983bb` passed on Windows, Linux and Mac. Earlier runs: run 52781745324 on `e36e27a` passed on all three. In run 52950818537 on `6b78ddd` Windows and Linux passed, and the Mac job never got a computer.
+2. Do not start Step 6 without that go.
 
 ## 12. Open questions
-- May the second review of Step 5 be pushed to `update_dev`?
+- Shall Step 6, the documentation with screenshots of real data, start?
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist
