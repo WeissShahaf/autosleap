@@ -78,6 +78,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 5 started | "Do all that" (30.12.2026, 10:15 UTC), the answer to "Shall I start Step 5, the window?" |
 | `sleap label` runs outside the job queue. Tools asks for a folder each time if no output is given. No command for adding models | Claude's suggestions. By the project assistant's account, "Do all that" accepted them too |
 | Step 5 pushed to `update_dev` | "Push" (30.12.2026, 15:31 UTC) |
+| Step 6 started | "start work on documentation" (01.01.2027, 10:30 UTC). Samples in the screenshots are Claude's choice |
 | "Ponytail" means https://github.com/DietrichGebert/ponytail, rules followed but not installed | Claude's reading, stated in the approved plan |
 
 **Claude's proposals, not confirmed by the user:** one model load per batch, one job at a time, Python 3.13. Adding, converting and comparing models run beside the job queue, so they don't wait for a long batch.
@@ -201,7 +202,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Step 5, export packages | Done, on GitHub since 31.12.2026 | `pyproject.toml`, `uv.lock`, `tests/test_install.py`, commit `6b78ddd` ("updatees", not made by Claude) | `sleap-nn[export]` adds 6 packages, about 20 MB on Windows, and changes no other version. Run the install line again on other computers |
 | Step 5, second review | Done, on GitHub since 31.12.2026, commits `63a2e06`, `e0e6a7e` and `a1983bb` | `jobs.py`, `tools.py`, `tools_page.py`, `batch.py`, `worker.py`, `window.py`, `session.py`, `batch_page.py`, `jobs_page.py` | A result that appears after the question is no longer replaced. A second start waits until the first answers. Slow drives no longer freeze the window. A failed video shows its name, not its path. `predict`, `train`, `config` and `download` clicked through in the browser. All pages compared with the mock-up in light, dark and narrow. Full run on `63a2e06`: 261 passed, 1 skipped, 1 failed because of the order of the tests. That test is fixed, and it and one new test pass in a run of the page and window tests |
 | Step 5, Ponytail review | Done | | Forms are built from `commands.py`, so no command has a page of its own. The special cases are in `tools.py` |
-| Step 6 | Not started | `docs/PLAN.md` | Documentation with screenshots of real data. The README already explains the window |
+| Step 6, documentation | Written 01.01.2027 | `README.md`, `docs/images/` | Made in the cloud, because the Windows PC was offline. Installed fresh on Linux with `uv sync`, and the quick start, adding a top-down pair, a batch, `trim`, converting, a second start and Ctrl+C were done in the window there, without a screen. The pictures come from these runs on SLEAP's samples. The user's own data can replace them later |
 
 **The window**
 - `autosleap` without arguments opens it. It listens on `127.0.0.1` only. Every request and the websocket need a random key, and the Host and Origin are checked.
@@ -256,11 +257,11 @@ OmegaConf.save(cfg, dst / "training_config.yaml")
 The tests download SLEAP's sample models from the sleap-nn 0.3.5 package on PyPI, so no sample files are stored in this repo.
 
 ## 11. Next steps
-1. **Next action:** ask the user for a go for Step 6. Step 5 is finished: run 52971253977 on `a1983bb` passed on Windows, Linux and Mac. Earlier runs: run 52781745324 on `e36e27a` passed on all three. In run 52950818537 on `6b78ddd` Windows and Linux passed, and the Mac job never got a computer.
-2. Do not start Step 6 without that go.
+1. **Next action:** the two checks that need the user: a run with a model of their own, and the check on their Apple Silicon Mac (install, a prediction on the Apple GPU, SLEAP's labelling window).
+2. Pull `update_dev` on the Windows PC before working there. The commit for Step 6 was made elsewhere.
 
 ## 12. Open questions
-- Shall Step 6, the documentation with screenshots of real data, start?
+- Shall the screenshots in the README show the user's own data instead of SLEAP's samples?
 - Later: one model of the user's own, old or new, and time on their Mac for the final check.
 
 ## 13. Re-attach checklist

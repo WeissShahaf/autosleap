@@ -2,11 +2,13 @@
 
 Run [SLEAP](https://sleap.ai) pose-tracking models over many videos.
 
-You choose videos and models in a window in your browser, press Run, and get the results for each video. The same runs work from the command line. This page shows how to set it up and use it.
+You choose videos and models in a window in your browser, press Start, and get the results for each video. The same runs work from the command line. This page shows how to set it up and use it.
+
+![The Batch page after four runs: two videos with two models, and a frame with the predicted poses](docs/images/batch.webp)
 
 - [Set up](#set-up)
 - [Quick start](#quick-start)
-- [The window](#the-window)
+- [The window](#the-window): [Batch](#batch), [Models](#models-in-the-window), [Tools](#tools), [Jobs](#jobs)
 - [Results](#results)
 - [Command line](#command-line): [models](#models), [old models](#old-models), [run videos](#run-videos), [other SLEAP commands](#other-sleap-commands)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -107,33 +109,66 @@ uv run --no-sync autosleap
 
 It opens in your browser. Everything stays on your computer.
 
-**2. Add your model.** On the page **Models**, press **Add a model** and choose the folder of your model. A top-down model needs two folders.
+**2. Add your model.** Go to **Models** and press **Add a model**. Press **Choose a folder** and pick the folder of your model. For a top-down model, do this twice, once for each of its two folders. Type a name, such as `fly`, and press **Save model**.
 
-**3. Run a video.** On the page **Batch**, add your video, tick the model and press **Run**.
+**3. Run a video.** Go to **Batch** and press **Add videos**. Tick your model, and press **Start 1 run**.
 
 **4. Look at the results.** They are in a new folder called `tracked`, beside your video: `video.fly.slp`, `video.fly.h5` and `video.fly.mp4`, if your model is called `fly`.
 
 ## The window
 
-| Page | What it is for |
-|---|---|
-| **Batch** | Run your models on many videos, and see what became of each one |
-| **Models** | Add, convert, compare and remove models, and set their usual options |
-| **Tools** | Every command of SLEAP, with all its options, such as `trim`, `render` and `train` |
-| **Jobs** | What is running, waiting and done, with the log of each job |
+The pictures show SLEAP's own sample videos and models.
 
-**Good to know**
+### Batch
+
+Run your models on many videos, and see what became of each one. The picture at the top of this page shows it.
+
+1. Press **Add videos**, or **Add a folder** for all videos directly inside it.
+2. Tick the videos and the models. Every ticked model runs on every ticked video, and each circle is one run.
+3. Change the options if you need to. A field that you leave empty uses the value in grey, or the one you saved with the model. To test on a few frames first, type for example `0-199` under **Frames**.
+4. Press **Start**. Press a circle to see its picture, its files and its log.
+
+**Cancel** stops the whole batch. Runs that are done keep their results.
+
+### Models in the window
+
+Add, convert, compare and remove models. AutoSLEAP keeps its own copy of each one, and your original files are never changed.
+
+![The form for a new top-down model, with both folders found](docs/images/add-model.webp)
+
+- **Only add models from people you trust.** A model file can contain code that runs when SLEAP opens it.
+- **Notes and default options** are saved with the model. The options are used in every run with it, unless Batch says otherwise.
+- **An old UNet model** runs as it is. To get a copy in the current format, press **Convert to the new format**. You can then compare the two on one of your videos.
+- **Remove this model** deletes AutoSLEAP's copy, not your original folder.
+
+![The list of models, with an old one that can be converted](docs/images/models.webp)
+
+### Tools
+
+Every command of SLEAP, with all its options, such as `trim`, `render` and `train`. Choose a command, fill in the form and press **Run**. The exact command is shown above the button.
+
+![The Tools page with the command trim](docs/images/tools.webp)
+
+- **It asks for a folder** if you don't say where the result should go.
+- **`label` opens SLEAP's own window.** It doesn't wait for other jobs, and it stays open when you quit AutoSLEAP.
+- **`config` runs in automatic mode,** or asks its questions in a terminal.
+- **`export-model` makes an ONNX file** for use in other programs. Its points are rounded, by up to about 2 pixels in our test with a sample model, so use the normal model for analysis. Convert an old model on the page Models first.
+- **Passwords and access keys** that you type here are hidden in the log, and are forgotten when you quit.
+
+### Jobs
+
+What is running, waiting and done since you opened AutoSLEAP, with the log of each job.
+
+![The Jobs page with five finished jobs and a log](docs/images/jobs.webp)
+
+### Good to know
 
 - **Closing the browser tab stops nothing.** Run `uv run --no-sync autosleap` again to get the page back. A second window doesn't start a second AutoSLEAP.
 - **To quit,** press Ctrl+C in the window where you started AutoSLEAP. This also stops what is running. Finished results stay.
 - **One job runs at a time.** The others wait. If one fails, the rest carry on. Adding and converting models doesn't wait.
+- **If the window for choosing files doesn't open,** press **Paste a path** and type or paste it.
 - **Nothing is replaced without asking.** If results exist, you choose to keep or replace them.
 - **Your last videos, models and options are remembered.** `autosleap run` uses the same ones.
-- **Tools asks for a folder** if you don't say where the result should go.
-- **`label` opens SLEAP's own window.** It doesn't wait for other jobs, and it stays open when you quit AutoSLEAP.
-- **`config` runs in automatic mode,** or asks its questions in a terminal.
-- **`export-model` makes an ONNX file** for use in other programs. Its points are rounded, by up to about 2 pixels in our test with a sample model, so use the normal model for analysis. Convert an old model on the page Models first.
-- **Passwords and access keys** that you type in Tools are hidden in the log, and are forgotten when you quit.
 
 ## Results
 
@@ -150,6 +185,7 @@ The logs are in the folder `logs`, beside the `models` folder from the table und
 ## Command line
 
 You can do the same without the window, for example in a script. Put paths that contain spaces in quotes.
+
 ### Models
 
 AutoSLEAP keeps its own copy of each model in a library. Your original files are never changed, and you can move them afterwards.
@@ -285,7 +321,7 @@ If the reason isn't clear, open the log that AutoSLEAP names at the end.
 
 ## About this project
 
-**Tested on:** the command line passes its tests on Windows, Linux and macOS 27 on Apple Silicon. The window has been tried on Windows only so far. Of the graphics cards, only an NVIDIA GPU on Windows has been tried, not yet the GPU of a Mac.
+**Tested on:** the automatic tests pass on Windows, Linux and macOS 27 on Apple Silicon. The window has also been tried by hand on Windows and Linux, not yet on a Mac. Of the graphics cards, only an NVIDIA GPU on Windows has been tried, not yet the GPU of a Mac.
 
 - [Plan](docs/PLAN.md): what is done and what comes next
 - [Approved design](docs/design/README.md): how the app looks

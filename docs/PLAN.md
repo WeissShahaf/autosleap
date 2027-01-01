@@ -1,6 +1,6 @@
 # AutoSLEAP upgrade plan, version 5
 
-> **Status: the mock-up (Step 1) was approved on 27.12.2026, with NiceGUI as the front-end. Step 2 (uv project) is done, and its tests pass on Windows, Linux and macOS 27. Step 3 (commands and job runner) is done. Step 4 is done: the model library, which keeps its own copy of each model, the converter, the batch and `autosleap run`. The code for Step 5 is written: the window with its four pages. Step 6 has not started.** The approved design is in [design/](design/README.md). Test notes from before the approval: [PLAN_NOTES.md](PLAN_NOTES.md)
+> **Status: the mock-up (Step 1) was approved on 27.12.2026, with NiceGUI as the front-end. Step 2 (uv project) is done, and its tests pass on Windows, Linux and macOS 27. Step 3 (commands and job runner) is done. Step 4 is done: the model library, which keeps its own copy of each model, the converter, the batch and `autosleap run`. Step 5 is done: the window with its four pages. Step 6, the documentation, is in the [README](../README.md). What is left are the checks on the user's Mac and with a model of their own.** The approved design is in [design/](design/README.md). Test notes from before the approval: [PLAN_NOTES.md](PLAN_NOTES.md)
 
 **Approving this accepts the keep, improve and drop list, which ends Step 0. I then make the mock-up (Step 1) and stop for your approval before writing any app code.**
 
@@ -144,7 +144,7 @@ Decided on 30.12.2026:
 - A command from Tools without an output asks for a folder each time.
 - There is no command for adding models, because the Models page does it.
 
-**6. Documentation.** A short README with install steps for Windows and Mac, and screenshots from your real data.
+**6. Documentation.** A short README with install steps for Windows and Mac, and screenshots from your real data. (01.01.2027: the screenshots show SLEAP's sample videos and models, because the repo is public and there is no model of the user's own yet.)
 
 ## Checks before it counts as done
 - **Automatic, on all three systems:** the eight bug tests, command coverage, conversion of SLEAP's sample models, and a short prediction.
